@@ -31,13 +31,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder pipx
+
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
           flatpak install --user --noninteractive -y flathub \
-            org.gnome.Platform//51 org.gnome.Sdk//51 \
-            org.freedesktop.Sdk.Extension.node24//26.08 \
-            org.freedesktop.Sdk.Extension.rust-stable//26.08
+            org.gnome.Platform//51 \
+            org.gnome.Sdk//51 \
+            org.freedesktop.Sdk.Extension.llvm22//26.08 \
+            org.freedesktop.Sdk.Extension.node24//26.08
+
           pipx install flatpak-cargo-generator
           pipx install 'git+https://github.com/flatpak/flatpak-builder-tools.git#subdirectory=node'
+
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Generate Offline Sources

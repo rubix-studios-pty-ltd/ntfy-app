@@ -1,5 +1,5 @@
 import { type Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Toaster } from 'sonner'
 
 import { ThemeProvider } from '@/components/theme/provider'
@@ -7,11 +7,12 @@ import { cn } from '@/lib/utils'
 
 import '../styles/globals.css'
 
-const inter = Inter({
-  adjustFontFallback: true,
+const inter = localFont({
+  src: '../assets/fonts/InterVariable.woff2',
+  adjustFontFallback: 'Arial',
   display: 'swap',
   preload: true,
-  subsets: ['latin'],
+  weight: '100 900',
   variable: '--font-inter',
 })
 

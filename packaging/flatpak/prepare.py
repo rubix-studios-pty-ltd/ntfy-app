@@ -29,6 +29,43 @@ def write_json(path, data):
         encoding='utf-8',
     )
 
+def prepare_shared_modules(shared):
+    destination = OUT / 'shared-modules'
+
+    shutil.copytree(
+        shared,
+        destination,
+        ignore=shutil.ignore_patterns('.git'),
+    )
+
+    path = (
+        destination
+        / 'libayatana-appindicator'
+        / 'libayatana-appindicator-gtk3.json'
+    )
+
+    ayatana = json.loads(
+        path.read_text(encoding='utf-8')
+    )
+
+    for module in (ayatana, *ayatana.get('modules', [])):
+        if not isinstance(module, dict):
+            continue
+
+        if module.get('buildsystem') not in ('cmake', 'cmake-ninja'):
+            continue
+
+        options = module.setdefault('config-opts', [])
+
+        options[:] = [
+            option
+            for option in options
+            if not option.startswith('-DCMAKE_INSTALL_LIBDIR=')
+        ]
+
+        options.append('-DCMAKE_INSTALL_LIBDIR=lib')
+
+    write_json(path, ayatana)
 
 def main():
     for name in (
@@ -130,15 +167,12 @@ def main():
 
     OUT.mkdir()
 
-    shutil.copytree(
-        shared,
-        OUT / 'shared-modules',
-        ignore=shutil.ignore_patterns('.git'),
-    )
+    prepare_shared_modules(shared)
 
     for filename in (
         f'{APP_ID}.desktop',
         'flathub.json',
+        'rust-toolchain.json',
     ):
         shutil.copy2(HERE / filename, OUT / filename)
 

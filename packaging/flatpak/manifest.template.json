@@ -4,8 +4,8 @@
   "runtime-version": "51",
   "sdk": "org.gnome.Sdk",
   "sdk-extensions": [
-    "org.freedesktop.Sdk.Extension.node24",
-    "org.freedesktop.Sdk.Extension.rust-stable"
+    "org.freedesktop.Sdk.Extension.llvm22",
+    "org.freedesktop.Sdk.Extension.node24"
   ],
   "command": "ntfy_app",
   "branch": "stable",
@@ -23,17 +23,33 @@
     "--system-talk-name=org.freedesktop.login1"
   ],
   "build-options": {
-    "append-path": "/usr/lib/sdk/node24/bin:/usr/lib/sdk/rust-stable/bin",
-    "env": { "CARGO_NET_OFFLINE": "true", "NEXT_TELEMETRY_DISABLED": "1" }
+    "append-path": "/usr/lib/sdk/llvm22/bin:/usr/lib/sdk/node24/bin",
+    "prepend-ld-library-path": "/usr/lib/sdk/llvm22/lib",
+    "env": {
+      "CARGO_NET_OFFLINE": "true",
+      "LIBCLANG_PATH": "/usr/lib/sdk/llvm22/lib",
+      "NEXT_TELEMETRY_DISABLED": "1"
+    }
   },
-  "cleanup": ["/include", "/lib/pkgconfig", "/share/man", "/share/gtk-doc", "*.la", "*.a"],
+  "cleanup": [
+    "/include",
+    "/lib/pkgconfig",
+    "/lib/rust-toolchain",
+    "/share/man",
+    "/share/gtk-doc",
+    "*.la",
+    "*.a"
+  ],
   "modules": [
     "shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json",
     {
       "name": "xdotool",
       "no-autogen": true,
       "make-args": ["WITHOUT_RPATH_FIX=1"],
-      "make-install-args": ["PREFIX=/app", "INSTALLMAN=/app/share/man"],
+      "make-install-args": [
+        "PREFIX=/app",
+        "INSTALLMAN=/app/share/man"
+      ],
       "sources": [
         {
           "type": "archive",
@@ -42,6 +58,7 @@
         }
       ]
     },
+    "rust-toolchain.json",
     {
       "name": "ntfy-app",
       "buildsystem": "simple",
@@ -52,10 +69,15 @@
           "CI": "true",
           "PNPM_HOME": "/run/build/ntfy-app/pnpm-bin"
         },
-        "prepend-path": "/run/build/ntfy-app/pnpm-bin"
+        "prepend-path": "/run/build/ntfy-app/pnpm-bin:/app/lib/rust-toolchain/bin"
       },
       "build-commands": [
-        "node --version && rustc --version",
+        "node --version",
+        "rustc --version",
+        "cargo --version",
+        "clang --version",
+        "test -r \"$LIBCLANG_PATH/libclang.so\"",
+        "test \"$(rustc --version | cut -d ' ' -f 2)\" = '1.100.0'",
         "mkdir -p pnpm-bin",
         "tar -xzf pnpm-linux-x64.tar.gz -C pnpm-bin",
         "test -x pnpm-bin/pnpm || { bin=$(find pnpm-bin -type f -name pnpm -print -quit); test -n \"$bin\" && cp \"$bin\" pnpm-bin/pnpm && chmod +x pnpm-bin/pnpm; }",
