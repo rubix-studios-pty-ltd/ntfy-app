@@ -1,0 +1,71 @@
+name: Flatpak Source Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flatpak:
+    if: github.event_name == 'workflow_dispatch' || vars.NTFY_BUILD_SOURCE_FLATPAK == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SCREENSHOT_URL: ${{ vars.NTFY_SCREENSHOT_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Flatpak Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder pipx
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y flathub \
+            org.gnome.Platform//51 org.gnome.Sdk//51 \
+            org.freedesktop.Sdk.Extension.node24//26.08 \
+            org.freedesktop.Sdk.Extension.rust-stable//26.08
+          pipx install flatpak-cargo-generator
+          pipx install 'git+https://github.com/flatpak/flatpak-builder-tools.git#subdirectory=node'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Generate Offline Sources
+        run: python3 packaging/flatpak/prepare.py
+
+      - name: Upload Source Manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: ntfy-flatpak-source-manifest
+          path: packaging/flatpak/generated/
+          include-hidden-files: false
+          if-no-files-found: error
+
+      - name: Build Flatpak
+        run: |
+          flatpak-builder --user --force-clean --arch=x86_64 \
+            --install-deps-from=flathub --repo="$RUNNER_TEMP/flatpak-repo" \
+            "$RUNNER_TEMP/flatpak-build" \
+            packaging/flatpak/generated/com.rubixstudios.ntfy.json
+          flatpak build-bundle --arch=x86_64 \
+            --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
+            "$RUNNER_TEMP/flatpak-repo" Ntfy-Linux-x64.flatpak \
+            com.rubixstudios.ntfy stable
+          test -s Ntfy-Linux-x64.flatpak
+
+      - name: Upload Flatpak
+        uses: actions/upload-artifact@v7
+        with:
+          name: ntfy-flatpak-x64
+          path: Ntfy-Linux-x64.flatpak
+          if-no-files-found: error
