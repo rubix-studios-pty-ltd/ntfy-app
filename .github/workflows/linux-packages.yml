@@ -26,7 +26,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GPG_FINGERPRINT: ${{ vars.NTFY_GPG_FINGERPRINT }}
-      LICENSE_FILE: ${{ vars.NTFY_LICENSE_FILE || 'LICENSE' }}
+      LICENSE_FILE: 'LICENSE'
 
     steps:
       - name: Checkout Packaging Scripts
