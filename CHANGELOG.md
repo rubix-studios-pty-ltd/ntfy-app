@@ -1,3 +1,29 @@
+
+## [1.2.5] - 2026-11-29
+
+### Added
+
+- **flatpak**: add Flatpak source build workflow and packaging files
+- **linux**: create AUR package generation workflow
+- **flatpak**: add .gitignore for generated files
+- **flatpak**: add desktop entry and metainfo for Ntfy App
+- **flatpak**: create Flathub configuration file
+- **flatpak**: add manifest template for Flatpak build
+- **flatpak**: implement source preparation script for Flatpak 
+- **linux**: add script to generate AUR recipe from Debian package
+- **flatpak**: add Flatpak support
+- **flatpak**: add Flatpak submodule and update packaging logic
+
+### Fixed
+
+- **ntfy**: improve attachment size check and simplify notification click logic
+- **flatpak**: remove obsolete submodule registration
+- **flatpak**: correct ayatana library paths
+- **fonts**: bundle inter for offline builds
+- **css**: restrict tailwind source detection
+- **flatpak**: pin build toolchain to rust 1.100.0
+- **linux**: resolve ashpd runtime feature conflict
+
 ## [1.2.4] - 2026-11-28
 
 ### Added
