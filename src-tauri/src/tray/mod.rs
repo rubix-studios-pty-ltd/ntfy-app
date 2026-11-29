@@ -5,7 +5,7 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 pub mod system;
 
 pub fn check_updates(handle: &AppHandle) {
-    if crate::platform::is_flatpak() {
+    if crate::platform::is_package_managed() {
         return;
     }
 

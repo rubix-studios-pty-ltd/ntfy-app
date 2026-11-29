@@ -96,20 +96,6 @@ dependencies = [
 
 [[package]]
 name = "ashpd"
-version = "0.13.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb8421aaa9644a5faf26735f258b669b15f063313ef8f8e2bdb28912a1a6f111"
-dependencies = [
- "enumflags2",
- "futures-util",
- "getrandom 0.4.3",
- "serde",
- "tokio",
- "zbus 5.19.0",
-]
-
-[[package]]
-name = "ashpd"
 version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b60a01f4fbcba6a522ec4d285893bd0ce36f5987a8b3bf636e6aeb2d2acdf8ac"
@@ -121,6 +107,7 @@ dependencies = [
  "pipewire",
  "serde",
  "serde_repr",
+ "tokio",
  "zbus 6.5.0",
 ]
 
@@ -2995,7 +2982,7 @@ dependencies = [
 name = "ntfy_app"
 version = "1.2.4"
 dependencies = [
- "ashpd 0.13.13",
+ "ashpd",
  "base64 0.23.1",
  "chrono",
  "futures-util",
@@ -6575,7 +6562,7 @@ version = "0.9.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba87463fc0a904e360fbdc53eaa97f08d133f4ec5d04052a4ec73af0979dfae4"
 dependencies = [
- "ashpd 0.14.3",
+ "ashpd",
  "block2",
  "dispatch2",
  "image",
@@ -6701,6 +6688,7 @@ dependencies = [
  "serde",
  "serde_repr",
  "socket2",
+ "tokio",
  "uds_windows",
  "uuid",
  "windows-sys 0.61.2",

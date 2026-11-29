@@ -245,6 +245,8 @@ package() {{
         ar p "$archive" "$member" | bsdtar -xf - -C "$pkgdir"
     ) || return 1
 
+    test -x "$pkgdir/usr/bin/ntfy_app" || return 1
+    install -Dm644 /dev/null "$pkgdir/usr/share/ntfy-app/aur"
     install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }}
 '''

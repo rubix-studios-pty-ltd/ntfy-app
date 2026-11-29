@@ -13,6 +13,7 @@
       "!dist",
       "!build",
       "!out",
+      "!packaging",
       "!**/*.svg",
       "!**/*.png",
       "!**/*.ico",
@@ -90,6 +91,7 @@
       "!**/.yarn/",
       "!**/build/",
       "!**/node_modules/",
+      "!**/packaging/",
       "!**/temp/",
       "!**/*.cjs"
     ]

@@ -1,0 +1,6 @@
+[submodule "packaging/flatpak/shared-modules"]
+	path = packaging/flatpak/shared-modules
+	url = https://github.com/flathub/shared-modules.git
+[submodule "src-tauri/packaging/flatpak/shared-modules"]
+	path = src-tauri/packaging/flatpak/shared-modules
+	url = https://github.com/flathub/shared-modules.git

@@ -1,4 +1,5 @@
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ksni::TrayMethods;
 use tauri::Manager;
@@ -8,9 +9,11 @@ use crate::tray::{check_updates, exit_app};
 use crate::windows::automation::open_automation_window;
 use crate::windows::hotkeys::open_hotkeys_window;
 use crate::windows::logs::open_logs_window;
-use crate::windows::main::{toggle_main_window, window_tray_label};
+use crate::windows::main::{show_main_window, toggle_main_window, window_tray_label};
 use crate::windows::schedule::open_schedule_window;
 use crate::windows::webhook::open_webhook_window;
+
+static TRAY_AVAILABLE: AtomicBool = AtomicBool::new(false);
 
 static TRAY_ICONS: LazyLock<Vec<ksni::Icon>> = LazyLock::new(|| {
     [
@@ -68,6 +71,27 @@ impl ksni::Tray for NtfyTray {
 
     fn activate(&mut self, _x: i32, _y: i32) {
         toggle_window(&self.app);
+    }
+
+    fn watcher_online(&self) {
+        TRAY_AVAILABLE.store(true, Ordering::Release);
+        sync_tray_label(&self.app);
+    }
+
+    fn watcher_offline(&self, _reason: ksni::OfflineReason) -> bool {
+        TRAY_AVAILABLE.store(false, Ordering::Release);
+
+        dispatch(&self.app, |app| {
+            if !tray_available(app)
+                && app
+                    .get_webview_window("main")
+                    .is_some_and(|window| !window.is_visible().unwrap_or(true))
+            {
+                show_main_window(app);
+            }
+        });
+
+        true
     }
 
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -152,7 +176,7 @@ impl ksni::Tray for NtfyTray {
             MenuItem::Separator,
             StandardItem {
                 label: "Update".into(),
-                enabled: !crate::platform::is_flatpak(),
+                enabled: !crate::platform::is_package_managed(),
                 activate: Box::new(|tray: &mut Self| {
                     dispatch(&tray.app, |app| {
                         check_updates(app);
@@ -184,16 +208,30 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         startup_enabled: is_autostart_enabled(app.handle()),
     };
 
-    match tauri::async_runtime::block_on(tray.disable_dbus_name(true).spawn()) {
+    TRAY_AVAILABLE.store(true, Ordering::Release);
+
+    match tauri::async_runtime::block_on(
+        tray.disable_dbus_name(true)
+            .assume_sni_available(true)
+            .spawn(),
+    ) {
         Ok(handle) => {
             app.manage(TrayHandle(handle));
         }
         Err(error) => {
+            TRAY_AVAILABLE.store(false, Ordering::Release);
             eprintln!("Failed to spawn Linux ksni tray: {error}");
         }
     }
 
     Ok(())
+}
+
+pub fn tray_available(app: &tauri::AppHandle) -> bool {
+    TRAY_AVAILABLE.load(Ordering::Acquire)
+        && app
+            .try_state::<TrayHandle>()
+            .is_some_and(|state| !state.0.is_closed())
 }
 
 pub fn sync_tray_label(app: &tauri::AppHandle) {
@@ -215,14 +253,22 @@ fn toggle_window(app: &tauri::AppHandle) {
 }
 
 fn toggle_startup(app: &tauri::AppHandle) {
-    dispatch(app, |app| {
-        if let Err(error) = toggle_autostart(app) {
+    let app = app.clone();
+
+    std::thread::spawn(move || {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+        let Ok(_guard) = LOCK.lock() else {
+            return;
+        };
+
+        if let Err(error) = toggle_autostart(&app) {
             eprintln!("Failed to toggle autostart: {error}");
         }
 
-        let enabled = is_autostart_enabled(app);
+        let enabled = is_autostart_enabled(&app);
 
-        update_tray(app, move |tray| {
+        update_tray(&app, move |tray| {
             tray.startup_enabled = enabled;
         });
     });

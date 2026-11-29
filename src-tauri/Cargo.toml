@@ -51,7 +51,7 @@ windows = { version = "0.62.2", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-ashpd = { version = "0.13.13", default-features = false, features = ["background", "tokio"] }
+ashpd = { version = "0.14.3", default-features = false, features = ["background", "tokio"] }
 ksni = "0.3.8"
 volumecontrol = "0.1.4"
 
