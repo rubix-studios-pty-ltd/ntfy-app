@@ -48,6 +48,13 @@
     "macOS": {
       "signingIdentity": null
     },
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/metainfo/com.rubixstudios.ntfy.metainfo.xml": "../packaging/flatpak/com.rubixstudios.ntfy.metainfo.xml"
+        }
+      }
+    },
     "icon": [
       "../assets/ntfy.ico",
       "../assets/ntfy.icns",
