@@ -9,11 +9,11 @@ Automatic updates are disabled by default to reduce background activity, externa
 [![GitHub Repo Size](https://img.shields.io/github/repo-size/rubix-studios-pty-ltd/ntfy-app)](https://github.com/rubix-studios-pty-ltd/ntfy-app)
 [![GitHub Last Commit](https://img.shields.io/github/last-commit/rubix-studios-pty-ltd/ntfy-app)](https://github.com/rubix-studios-pty-ltd/ntfy-app/commits/main)
 
-![Main Dashboard](https://github.com/user-attachments/assets/6d928dab-5ff7-449d-a4da-fd5b28d27689)
-![Automation](https://github.com/user-attachments/assets/e024a569-b301-455a-b78b-08deb7dfa1ca)
-![Logs](https://github.com/user-attachments/assets/7382bf8d-90e1-4c65-9639-7126d6aafc12)
-![Schedule](https://github.com/user-attachments/assets/c84ba8cc-e082-4d60-a860-d9628b7b07da)
-![Light Theme](https://github.com/user-attachments/assets/927e06ad-680e-4f56-b43b-9dc159d0c27c)
+![Main Dashboard](docs/screenshot/main.png)
+![Automation](docs/screenshot/automation.png)
+![Logs](docs/screenshot/logs.png)
+![Schedule](docs/screenshot/schedule.png)
+![Light Theme](docs/screenshot/light.png)
 
 ## Features
 

@@ -8,12 +8,44 @@
   <developer id="au.com.rubixstudios">
     <name>Rubix Studios</name>
   </developer>
-  <description>
-    <p>Connect to ntfy.sh or a self-hosted ntfy server to receive and manage notifications on your desktop.</p>
-    <p>Subscribe to topics, organise incoming notifications and access notification history.</p>
-  </description>
   <launchable type="desktop-id">com.rubixstudios.ntfy.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <keywords>
+    <keyword>ntfy</keyword>
+    <keyword>notifications</keyword>
+    <keyword>push notifications</keyword>
+    <keyword>pubsub</keyword>
+    <keyword>messaging</keyword>
+    <keyword>alerts</keyword>
+    <keyword>self-hosted</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#FFFFFF</color>
+    <color type="primary" scheme_preference="dark">#FFFFFF</color>
+  </branding>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <description>
+    <p>
+      Connect to ntfy.sh or a self-hosted ntfy server to receive
+      and manage push notifications directly on your desktop.
+    </p>
+    <p>
+      Subscribe to topics, organise incoming notifications and
+      access notification history.
+    </p>
+    <ul>
+      <li>Public and self-hosted ntfy server support</li>
+      <li>Topic subscriptions and notification management</li>
+      <li>Native desktop notifications</li>
+      <li>Notification history</li>
+      <li>System tray integration</li>
+      <li>Automatic startup and background operation</li>
+    </ul>
+  </description>
   <url type="homepage">https://github.com/rubix-studios-pty-ltd/ntfy-app</url>
   <url type="bugtracker">https://github.com/rubix-studios-pty-ltd/ntfy-app/issues</url>
-  <content_rating type="oars-1.1" />
+  <url type="vcs-browser">https://github.com/rubix-studios-pty-ltd/ntfy-app</url>
 </component>
