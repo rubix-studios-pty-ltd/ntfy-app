@@ -72,7 +72,11 @@ jobs:
         shell: bash
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          echo "version=v$VERSION" >> $GITHUB_OUTPUT
+          if [[ "v$VERSION" != "$GITHUB_REF_NAME" ]]; then
+            echo "Version mismatch: package.json=$VERSION, tag=$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "version=v$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build Tauri
         uses: tauri-apps/tauri-action@v1.0.0
@@ -83,8 +87,78 @@ jobs:
         with:
           tagName: ${{ steps.version.outputs.version }}
           releaseName: "Ntfy App ${{ steps.version.outputs.version }}"
-          releaseBody: "See the [changelog](https://github.com/rubix-studios-pty-ltd/ntfy-app/blob/main/CHANGELOG.md) for details."
+          releaseBody: "See the [changelog](https://github.com/${{ github.repository }}/blob/${{ github.event.repository.default_branch }}/CHANGELOG.md) for details."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
           releaseAssetNamePattern: ${{ matrix.releaseAssetNamePattern }}
+
+  sign-linux:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.ref_name }}
+      GPG_FINGERPRINT: ${{ vars.NTFY_GPG_FINGERPRINT }}
+      GPG_SIGNING_FINGERPRINT: ${{ vars.NTFY_GPG_SIGNING_FINGERPRINT }}
+
+    steps:
+      - name: Download Draft Linux Assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true
+          mkdir -p "$RUNNER_TEMP/ntfy-signing"
+          gh release download "$RELEASE_TAG" \
+            --pattern '*.deb' \
+            --pattern '*.rpm' \
+            --pattern '*.AppImage' \
+            --dir "$RUNNER_TEMP/ntfy-signing"
+
+      - name: Sign Linux Assets
+        shell: bash
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.NTFY_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.NTFY_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          [[ "$GPG_FINGERPRINT" =~ ^[A-F0-9]{40}$ ]]
+          [[ "$GPG_SIGNING_FINGERPRINT" =~ ^[A-F0-9]{40}$ ]]
+          test -n "$GPG_PRIVATE_KEY"
+          test -n "$GPG_PASSPHRASE"
+          export GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          unset GPG_PRIVATE_KEY
+
+          cd "$RUNNER_TEMP/ntfy-signing"
+          debs=(*.deb)
+          packages=(*.deb *.rpm *.AppImage)
+          (( ${#debs[@]} == 1 ))
+          gpg --batch --armor --output ntfy-release.asc --export "$GPG_FINGERPRINT"
+          test -s ntfy-release.asc
+
+          for package in "${packages[@]}"; do
+            printf '%s\n' "$GPG_PASSPHRASE" | gpg \
+              --batch --pinentry-mode loopback --passphrase-fd 0 \
+              --local-user "${GPG_SIGNING_FINGERPRINT}!" \
+              --armor --detach-sign --output "$package.asc" -- "$package"
+
+            status="$(gpg --batch --status-fd 1 --verify "$package.asc" "$package")"
+            awk -v primary="$GPG_FINGERPRINT" -v signer="$GPG_SIGNING_FINGERPRINT" \
+              '$1 == "[GNUPG:]" && $2 == "VALIDSIG" && $3 == signer && $NF == primary { found=1 } END { exit !found }' <<< "$status"
+          done
+
+          unset GPG_PASSPHRASE
+
+      - name: Upload Linux Signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true
+          cd "$RUNNER_TEMP/ntfy-signing"
+          gh release upload "$RELEASE_TAG" ./*.asc --clobber

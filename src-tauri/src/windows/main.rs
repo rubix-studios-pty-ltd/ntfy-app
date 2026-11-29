@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
-use crate::tray::system::sync_tray_label;
+use crate::tray::system::{sync_tray_label, tray_available};
 
 static MAIN_WINDOW_BUILDING: AtomicBool = AtomicBool::new(false);
 
@@ -13,21 +13,24 @@ pub fn setup_window_events(window: &tauri::Window, event: &WindowEvent) {
 
     match event {
         WindowEvent::CloseRequested { api, .. } => {
-            api.prevent_close();
-
             let app = window.app_handle().clone();
             let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION);
 
-            hide_main_window(&app);
-            sync_tray_label(&app);
+            if tray_available(&app) {
+                api.prevent_close();
+                hide_main_window(&app);
+                sync_tray_label(&app);
+            }
         }
 
         WindowEvent::Resized(_) if window.is_minimized().unwrap_or(false) => {
             let app = window.app_handle().clone();
             let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION);
 
-            hide_main_window(&app);
-            sync_tray_label(&app);
+            if tray_available(&app) {
+                hide_main_window(&app);
+                sync_tray_label(&app);
+            }
         }
 
         _ => {}
@@ -53,6 +56,12 @@ pub fn hide_main_window(app: &AppHandle) -> &'static str {
     let Some(window) = app.get_webview_window("main") else {
         return "Show";
     };
+
+    if !tray_available(app) {
+        let _ = window.set_skip_taskbar(false);
+        let _ = window.minimize();
+        return "Show";
+    }
 
     let _ = window.set_skip_taskbar(true);
     let _ = window.hide();

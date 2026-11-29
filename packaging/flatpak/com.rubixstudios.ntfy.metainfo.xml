@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.rubixstudios.ntfy</id>
+  <name>Ntfy App</name>
+  <summary>Desktop client for ntfy notifications</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="au.com.rubixstudios">
+    <name>Rubix Studios</name>
+  </developer>
+  <description>
+    <p>Connect to ntfy.sh or a self-hosted ntfy server to receive and manage notifications on your desktop.</p>
+    <p>Subscribe to topics, organise incoming notifications and access notification history.</p>
+  </description>
+  <launchable type="desktop-id">com.rubixstudios.ntfy.desktop</launchable>
+  <url type="homepage">https://github.com/rubix-studios-pty-ltd/ntfy-app</url>
+  <url type="bugtracker">https://github.com/rubix-studios-pty-ltd/ntfy-app/issues</url>
+  <content_rating type="oars-1.1" />
+</component>

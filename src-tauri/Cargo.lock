@@ -107,6 +107,7 @@ dependencies = [
  "pipewire",
  "serde",
  "serde_repr",
+ "tokio",
  "zbus 6.5.0",
 ]
 
@@ -2981,6 +2982,7 @@ dependencies = [
 name = "ntfy_app"
 version = "1.2.4"
 dependencies = [
+ "ashpd",
  "base64 0.23.1",
  "chrono",
  "futures-util",
@@ -6686,6 +6688,7 @@ dependencies = [
  "serde",
  "serde_repr",
  "socket2",
+ "tokio",
  "uds_windows",
  "uuid",
  "windows-sys 0.61.2",

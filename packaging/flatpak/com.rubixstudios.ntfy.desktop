@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Ntfy App
+Comment=Desktop client for ntfy notifications
+Exec=ntfy_app
+Icon=com.rubixstudios.ntfy
+Terminal=false
+Type=Application
+Categories=Network;Utility;
+StartupNotify=true

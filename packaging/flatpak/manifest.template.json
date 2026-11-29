@@ -1,0 +1,75 @@
+{
+  "app-id": "com.rubixstudios.ntfy",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.node24",
+    "org.freedesktop.Sdk.Extension.rust-stable"
+  ],
+  "command": "ntfy_app",
+  "branch": "stable",
+  "finish-args": [
+    "--share=network",
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--socket=pulseaudio",
+    "--device=dri",
+    "--talk-name=org.kde.StatusNotifierWatcher",
+    "--talk-name=org.freedesktop.secrets",
+    "--talk-name=org.freedesktop.Notifications",
+    "--filesystem=xdg-pictures/Ntfy App/Screenshots:create",
+    "--system-talk-name=org.freedesktop.login1"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/node24/bin:/usr/lib/sdk/rust-stable/bin",
+    "env": { "CARGO_NET_OFFLINE": "true", "NEXT_TELEMETRY_DISABLED": "1" }
+  },
+  "cleanup": ["/include", "/lib/pkgconfig", "/share/man", "/share/gtk-doc", "*.la", "*.a"],
+  "modules": [
+    "shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json",
+    {
+      "name": "xdotool",
+      "no-autogen": true,
+      "make-args": ["WITHOUT_RPATH_FIX=1"],
+      "make-install-args": ["PREFIX=/app", "INSTALLMAN=/app/share/man"],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://github.com/jordansissel/xdotool/archive/v3.20211022.1/xdotool-3.20211022.1.tar.gz",
+          "sha256": "82b15a944a5e82fee15e0f6116bd9f642bc3d0bb6989fc0ca5ad9dfe35de0847"
+        }
+      ]
+    },
+    {
+      "name": "ntfy-app",
+      "buildsystem": "simple",
+      "build-options": {
+        "env": {
+          "CARGO_HOME": "/run/build/ntfy-app/cargo",
+          "CARGO_TARGET_DIR": "/run/build/ntfy-app/target",
+          "CI": "true",
+          "PNPM_HOME": "/run/build/ntfy-app/pnpm-bin"
+        },
+        "prepend-path": "/run/build/ntfy-app/pnpm-bin"
+      },
+      "build-commands": [
+        "node --version && rustc --version",
+        "mkdir -p pnpm-bin",
+        "tar -xzf pnpm-linux-x64.tar.gz -C pnpm-bin",
+        "test -x pnpm-bin/pnpm || { bin=$(find pnpm-bin -type f -name pnpm -print -quit); test -n \"$bin\" && cp \"$bin\" pnpm-bin/pnpm && chmod +x pnpm-bin/pnpm; }",
+        "pnpm --version",
+        "pnpm install --offline --frozen-lockfile --trust-lockfile --store-dir=flatpak-node/pnpm-store",
+        "pnpm run build:ui",
+        "cargo build --manifest-path src-tauri/Cargo.toml --bin ntfy_app --features tauri/custom-protocol --release --locked --offline",
+        "install -Dm755 target/release/ntfy_app /app/bin/ntfy_app",
+        "install -Dm644 LICENSE /app/share/licenses/ntfy-app/LICENSE",
+        "install -Dm644 com.rubixstudios.ntfy.desktop /app/share/applications/com.rubixstudios.ntfy.desktop",
+        "install -Dm644 com.rubixstudios.ntfy.metainfo.xml /app/share/metainfo/com.rubixstudios.ntfy.metainfo.xml",
+        "for size in 16 32 64 128 256; do install -Dm644 assets/ntfy-${size}x${size}.png /app/share/icons/hicolor/${size}x${size}/apps/com.rubixstudios.ntfy.png; done"
+      ],
+      "sources": []
+    }
+  ]
+}
