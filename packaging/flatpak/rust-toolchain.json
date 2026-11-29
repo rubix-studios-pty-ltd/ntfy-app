@@ -1,0 +1,23 @@
+{
+  "name": "rust-toolchain",
+  "buildsystem": "simple",
+  "build-options": {
+    "strip": false,
+    "no-debuginfo": true
+  },
+  "build-commands": [
+    "./install.sh --prefix=/app/lib/rust-toolchain --without=rust-docs --disable-ldconfig",
+    "/app/lib/rust-toolchain/bin/rustc --version",
+    "/app/lib/rust-toolchain/bin/cargo --version"
+  ],
+  "sources": [
+    {
+      "type": "archive",
+      "url": "https://static.rust-lang.org/dist/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
+      "sha256": "98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd",
+      "only-arches": [
+        "x86_64"
+      ]
+    }
+  ]
+}
