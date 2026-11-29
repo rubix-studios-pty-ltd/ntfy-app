@@ -152,6 +152,7 @@ impl ksni::Tray for NtfyTray {
             MenuItem::Separator,
             StandardItem {
                 label: "Update".into(),
+                enabled: !crate::platform::is_flatpak(),
                 activate: Box::new(|tray: &mut Self| {
                     dispatch(&tray.app, |app| {
                         check_updates(app);

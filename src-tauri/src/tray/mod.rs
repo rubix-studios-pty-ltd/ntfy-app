@@ -5,6 +5,10 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 pub mod system;
 
 pub fn check_updates(handle: &AppHandle) {
+    if crate::platform::is_flatpak() {
+        return;
+    }
+
     let handle = handle.clone();
 
     tauri::async_runtime::spawn(async move {

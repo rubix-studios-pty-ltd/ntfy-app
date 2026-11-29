@@ -18,7 +18,9 @@
     "--device=dri",
     "--talk-name=org.kde.StatusNotifierWatcher",
     "--talk-name=org.freedesktop.secrets",
-    "--talk-name=org.freedesktop.Notifications"
+    "--talk-name=org.freedesktop.Notifications",
+    "--filesystem=xdg-pictures/Ntfy App/Screenshots:create",
+    "--system-talk-name=org.freedesktop.login1"
   ],
   "build-options": {
     "append-path": "/usr/lib/sdk/node24/bin:/usr/lib/sdk/rust-stable/bin",

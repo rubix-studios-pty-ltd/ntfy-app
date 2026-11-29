@@ -6,6 +6,7 @@ mod commands;
 mod db;
 mod modules;
 mod ntfy;
+mod platform;
 mod storage;
 mod tray;
 mod windows;
