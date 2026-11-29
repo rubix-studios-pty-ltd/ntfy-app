@@ -4,6 +4,7 @@
   "runtime-version": "51",
   "sdk": "org.gnome.Sdk",
   "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.llvm22",
     "org.freedesktop.Sdk.Extension.node24"
   ],
   "command": "ntfy_app",
@@ -22,9 +23,11 @@
     "--system-talk-name=org.freedesktop.login1"
   ],
   "build-options": {
-    "append-path": "/usr/lib/sdk/node24/bin",
+    "append-path": "/usr/lib/sdk/llvm22/bin:/usr/lib/sdk/node24/bin",
+    "prepend-ld-library-path": "/usr/lib/sdk/llvm22/lib",
     "env": {
       "CARGO_NET_OFFLINE": "true",
+      "LIBCLANG_PATH": "/usr/lib/sdk/llvm22/lib",
       "NEXT_TELEMETRY_DISABLED": "1"
     }
   },
@@ -72,6 +75,8 @@
         "node --version",
         "rustc --version",
         "cargo --version",
+        "clang --version",
+        "test -r \"$LIBCLANG_PATH/libclang.so\"",
         "test \"$(rustc --version | cut -d ' ' -f 2)\" = '1.100.0'",
         "mkdir -p pnpm-bin",
         "tar -xzf pnpm-linux-x64.tar.gz -C pnpm-bin",
