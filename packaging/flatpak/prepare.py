@@ -172,6 +172,7 @@ def main():
     for filename in (
         f'{APP_ID}.desktop',
         'flathub.json',
+        'rust-toolchain.json',
     ):
         shutil.copy2(HERE / filename, OUT / filename)
 
