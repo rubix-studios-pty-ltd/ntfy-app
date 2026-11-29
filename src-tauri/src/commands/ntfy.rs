@@ -464,7 +464,7 @@ pub async fn ntfy_publish(app: AppHandle, input: PublishInput) -> Result<(), Str
     let client = &service.client;
 
     let request = if let Some(attachment) = input.attachment {
-        if attachment.data.len() > ((MAX_ATTACHMENT_BYTES + 2) / 3) * 4 {
+        if attachment.data.len() > MAX_ATTACHMENT_BYTES.div_ceil(3) * 4 {
             return Err("Attachment exceeds the 15 MB upload limit".to_string());
         }
 
@@ -616,15 +616,14 @@ pub async fn ntfy_notification_click(
         None
     };
 
-    if let Some((_, Some(click))) = target.as_ref() {
-        if let Ok(parsed) = url::Url::parse(click)
-            && parsed.scheme() == "https"
-            && parsed.username().is_empty()
-            && parsed.password().is_none()
-        {
-            ntfy_open_url(app, click.clone())?;
-            return Ok(None);
-        }
+    if let Some((_, Some(click))) = target.as_ref()
+        && let Ok(parsed) = url::Url::parse(click)
+        && parsed.scheme() == "https"
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+    {
+        ntfy_open_url(app, click.clone())?;
+        return Ok(None);
     }
 
     crate::windows::main::show_main_window(&app);
