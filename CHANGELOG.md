@@ -1,3 +1,18 @@
+## [1.3.0] - 2026-11-30
+
+### Breaking Changes
+
+- change application identifier from `com.rubixstudios.ntfy` to `au.com.rubixstudios.ntfy`
+
+### Added
+
+- **flatpak**: add desktop entry and metainfo for Ntfy App
+
+### Fixed
+
+- **aur**: correct build directory permissions
+- rendering on single topic
+
 ## [1.2.5] - 2026-11-29
 
 ### Added
