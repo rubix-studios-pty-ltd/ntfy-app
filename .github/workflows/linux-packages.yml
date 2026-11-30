@@ -77,10 +77,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm --user 65534:65534 \
-            -v "$PWD/linux-packages/aur:/pkg:ro" \
-            -w /pkg archlinux:base-devel \
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            -v "$PWD/linux-packages/aur:/pkg:rw" \
+            -w /pkg \
+            archlinux:base-devel \
             makepkg --printsrcinfo > linux-packages/aur/.SRCINFO
+
           test -s linux-packages/aur/.SRCINFO
 
       - name: Upload AUR Recipe

@@ -2,7 +2,7 @@
 Name=Ntfy App
 Comment=Desktop client for ntfy notifications
 Exec=ntfy_app
-Icon=com.rubixstudios.ntfy
+Icon=au.com.rubixstudios.ntfy
 Terminal=false
 Type=Application
 Categories=Network;Utility;

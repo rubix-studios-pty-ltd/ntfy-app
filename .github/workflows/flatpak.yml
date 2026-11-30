@@ -61,11 +61,13 @@ jobs:
           flatpak-builder --user --force-clean --arch=x86_64 \
             --install-deps-from=flathub --repo="$RUNNER_TEMP/flatpak-repo" \
             "$RUNNER_TEMP/flatpak-build" \
-            packaging/flatpak/generated/com.rubixstudios.ntfy.json
+            packaging/flatpak/generated/au.com.rubixstudios.ntfy.json
+
           flatpak build-bundle --arch=x86_64 \
             --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
             "$RUNNER_TEMP/flatpak-repo" Ntfy-Linux-x64.flatpak \
-            com.rubixstudios.ntfy stable
+            au.com.rubixstudios.ntfy stable
+
           test -s Ntfy-Linux-x64.flatpak
 
       - name: Upload Flatpak

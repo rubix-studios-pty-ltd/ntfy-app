@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.rubixstudios.ntfy</id>
+  <id>au.com.rubixstudios.ntfy</id>
   <name>Ntfy App</name>
   <summary>Desktop client for ntfy notifications</summary>
   <metadata_license>CC0-1.0</metadata_license>
@@ -8,7 +8,7 @@
   <developer id="au.com.rubixstudios">
     <name>Rubix Studios</name>
   </developer>
-  <launchable type="desktop-id">com.rubixstudios.ntfy.desktop</launchable>
+  <launchable type="desktop-id">au.com.rubixstudios.ntfy.desktop</launchable>
   <content_rating type="oars-1.1" />
   <keywords>
     <keyword>ntfy</keyword>
