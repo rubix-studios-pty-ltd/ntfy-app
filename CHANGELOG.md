@@ -1,4 +1,3 @@
-
 ## [1.2.5] - 2026-11-29
 
 ### Added
@@ -9,7 +8,7 @@
 - **flatpak**: add desktop entry and metainfo for Ntfy App
 - **flatpak**: create Flathub configuration file
 - **flatpak**: add manifest template for Flatpak build
-- **flatpak**: implement source preparation script for Flatpak 
+- **flatpak**: implement source preparation script for Flatpak
 - **linux**: add script to generate AUR recipe from Debian package
 - **flatpak**: add Flatpak support
 - **flatpak**: add Flatpak submodule and update packaging logic

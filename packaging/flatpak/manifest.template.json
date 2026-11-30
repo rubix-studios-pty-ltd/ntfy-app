@@ -1,5 +1,5 @@
 {
-  "app-id": "com.rubixstudios.ntfy",
+  "app-id": "au.com.rubixstudios.ntfy",
   "runtime": "org.gnome.Platform",
   "runtime-version": "51",
   "sdk": "org.gnome.Sdk",
@@ -87,9 +87,9 @@
         "cargo build --manifest-path src-tauri/Cargo.toml --bin ntfy_app --features tauri/custom-protocol --release --locked --offline",
         "install -Dm755 target/release/ntfy_app /app/bin/ntfy_app",
         "install -Dm644 LICENSE /app/share/licenses/ntfy-app/LICENSE",
-        "install -Dm644 com.rubixstudios.ntfy.desktop /app/share/applications/com.rubixstudios.ntfy.desktop",
-        "install -Dm644 com.rubixstudios.ntfy.metainfo.xml /app/share/metainfo/com.rubixstudios.ntfy.metainfo.xml",
-        "for size in 16 32 64 128 256; do install -Dm644 assets/ntfy-${size}x${size}.png /app/share/icons/hicolor/${size}x${size}/apps/com.rubixstudios.ntfy.png; done"
+        "install -Dm644 au.com.rubixstudios.ntfy.desktop /app/share/applications/au.com.rubixstudios.ntfy.desktop",
+        "install -Dm644 au.com.rubixstudios.ntfy.metainfo.xml /app/share/metainfo/au.com.rubixstudios.ntfy.metainfo.xml",
+        "for size in 16 32 64 128 256; do install -Dm644 assets/ntfy-${size}x${size}.png /app/share/icons/hicolor/${size}x${size}/apps/au.com.rubixstudios.ntfy.png; done"
       ],
       "sources": []
     }

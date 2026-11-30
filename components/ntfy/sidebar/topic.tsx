@@ -11,6 +11,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
@@ -58,39 +59,45 @@ export function TopicGroup({
             <SortableItem disabled={dragDisabled} id={topic.id} index={index} key={topic.id}>
               {(handleRef) => (
                 <div className="group/topic relative flex min-w-0 items-center">
-                  <Button
-                    aria-label={`Move ${topic.displayName || topic.topic}`}
-                    className="absolute left-0 top-1/2 z-10 size-5 -translate-y-1/2 cursor-grab touch-none text-muted-foreground opacity-0 transition-opacity duration-300 group-hover/topic:opacity-100 group-focus-within/topic:opacity-100 active:cursor-grabbing max-[700px]:opacity-100"
-                    disabled={dragDisabled}
-                    onKeyDown={(event) => {
-                      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
-                        return
+                  {topics.length > 1 && (
+                    <Button
+                      aria-label={`Move ${topic.displayName || topic.topic}`}
+                      className="absolute left-0 top-1/2 z-10 size-5 -translate-y-1/2 cursor-grab touch-none text-muted-foreground opacity-0 transition-opacity duration-300 group-hover/topic:opacity-100 group-focus-within/topic:opacity-100 active:cursor-grabbing max-[700px]:opacity-100"
+                      disabled={dragDisabled}
+                      onKeyDown={(event) => {
+                        if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
+                          return
 
-                      event.preventDefault()
-                      event.stopPropagation()
+                        event.preventDefault()
+                        event.stopPropagation()
 
-                      const next = moveItem(
-                        topics.map((item) => item.id),
-                        index,
-                        index + (event.key === 'ArrowUp' ? -1 : 1)
-                      )
+                        const next = moveItem(
+                          topics.map((item) => item.id),
+                          index,
+                          index + (event.key === 'ArrowUp' ? -1 : 1)
+                        )
 
-                      if (next) onReorder(server.id, next)
-                    }}
-                    ref={handleRef}
-                    size="icon-xs"
-                    title="Drag to reorder, or use Alt+Up/Down"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <GripVertical className="size-3.5" />
-                  </Button>
+                        if (next) onReorder(server.id, next)
+                      }}
+                      ref={handleRef}
+                      size="icon-xs"
+                      title="Drag to reorder, or use Alt+Up/Down"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <GripVertical className="size-3.5" />
+                    </Button>
+                  )}
 
                   <ContextMenu>
                     <ContextMenuTrigger asChild>
                       <Button
                         aria-pressed={selected === topic.id}
-                        className="group min-w-0 flex-1 cursor-pointer justify-start gap-2.5 px-1 text-left text-xs font-normal text-muted-foreground transition-all duration-300 hover:bg-transparent group-hover/topic:ml-5 group-focus-within/topic:ml-5 dark:hover:bg-transparent max-[700px]:ml-5"
+                        className={cn(
+                          'group min-w-0 flex-1 cursor-pointer justify-start gap-2.5 px-1 text-left text-xs font-normal text-muted-foreground transition-all duration-300 hover:bg-transparent dark:hover:bg-transparent',
+                          topics.length > 1 &&
+                            'group-hover/topic:ml-5 group-focus-within/topic:ml-5 max-[700px]:ml-5'
+                        )}
                         onClick={() => select(topic.id)}
                         size="sm"
                         type="button"
@@ -155,20 +162,22 @@ export function TopicGroup({
                       <ContextMenuItem
                         className="cursor-pointer transition-all duration-500"
                         disabled={busy}
-                        onSelect={() => editTopic(topic)}
-                      >
-                        <Pencil className="size-3.5" />
-                        Edit
-                      </ContextMenuItem>
-
-                      <ContextMenuItem
-                        className="cursor-pointer transition-all duration-500"
-                        disabled={busy}
                         onSelect={() => deleteNotifications(topic)}
                         variant="destructive"
                       >
                         <Trash2 className="size-3.5" />
                         Delete
+                      </ContextMenuItem>
+
+                      <ContextMenuSeparator />
+
+                      <ContextMenuItem
+                        className="cursor-pointer transition-all duration-500"
+                        disabled={busy}
+                        onSelect={() => editTopic(topic)}
+                      >
+                        <Pencil className="size-3.5" />
+                        Edit
                       </ContextMenuItem>
                     </ContextMenuContent>
                   </ContextMenu>

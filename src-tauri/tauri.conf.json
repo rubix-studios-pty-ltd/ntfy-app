@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Ntfy App",
   "version": "1.2.5",
-  "identifier": "com.rubixstudios.ntfy",
+  "identifier": "au.com.rubixstudios.ntfy",
   "build": {
     "frontendDist": "../out",
     "devUrl": "http://localhost:5173",
@@ -51,7 +51,7 @@
     "linux": {
       "deb": {
         "files": {
-          "/usr/share/metainfo/com.rubixstudios.ntfy.metainfo.xml": "../packaging/flatpak/com.rubixstudios.ntfy.metainfo.xml"
+          "/usr/share/metainfo/au.com.rubixstudios.ntfy.metainfo.xml": "../packaging/flatpak/au.com.rubixstudios.ntfy.metainfo.xml"
         }
       }
     },
