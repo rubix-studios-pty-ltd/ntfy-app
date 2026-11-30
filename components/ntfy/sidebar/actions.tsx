@@ -7,10 +7,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { type SidebarProps } from '@/types/sidebar'
 
 type Props = Pick<SidebarProps, 'addServer' | 'addTopic' | 'preferences'> & {
-  hasTopics: boolean
+  hasServer: boolean
 }
 
-export function Actions({ addServer, addTopic, hasTopics, preferences }: Props) {
+export function Actions({ addServer, addTopic, hasServer, preferences }: Props) {
   return (
     <TooltipProvider>
       <div className="flex flex-row gap-1.5 border-t border-border pt-3">
@@ -29,7 +29,7 @@ export function Actions({ addServer, addTopic, hasTopics, preferences }: Props) 
           <TooltipContent>Add server</TooltipContent>
         </Tooltip>
 
-        {hasTopics && (
+        {hasServer && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

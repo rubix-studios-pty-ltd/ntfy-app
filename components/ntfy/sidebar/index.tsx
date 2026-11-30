@@ -277,7 +277,7 @@ export function Sidebar({
       <Actions
         addServer={addServer}
         addTopic={addTopic}
-        hasTopics={snapshot.topics.length > 0}
+        hasServer={snapshot.servers.length > 0}
         preferences={preferences}
       />
     </aside>
