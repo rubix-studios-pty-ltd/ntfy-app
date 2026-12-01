@@ -16,7 +16,7 @@ concurrency:
 jobs:
   flatpak:
     if: github.event_name == 'workflow_dispatch' || vars.NTFY_BUILD_SOURCE_FLATPAK == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       SCREENSHOT_URL: ${{ vars.NTFY_SCREENSHOT_URL }}
