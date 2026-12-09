@@ -43,7 +43,7 @@ xattr -cr "/Applications/Ntfy App.app"
 
 ## Prerequisites
 
-- **Node.js** 24.22.1 or later (24.x), or 26.12.1 or later
+- **Node.js** 24.24.0 or later (24.x), or 26.15.0 or later
 - **pnpm** 10.x or later
 - **Rust** 1.99.1 or later (for building)
 
