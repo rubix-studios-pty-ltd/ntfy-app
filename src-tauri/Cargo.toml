@@ -17,7 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
 base64 = "0.23.1"
-chrono = "0.4.45"
+chrono = "0.4.46"
 futures-util = "0.3.34"
 getrandom = "0.4.4"
 keyring = "4.2.0"
