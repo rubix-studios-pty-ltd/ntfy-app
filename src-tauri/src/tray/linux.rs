@@ -5,8 +5,8 @@ use ksni::TrayMethods;
 use tauri::Manager;
 
 use crate::autostart::{is_autostart_enabled, toggle_autostart};
-use crate::tray::{check_updates, exit_app};
 use crate::platform::is_package_managed;
+use crate::tray::{check_updates, exit_app};
 use crate::windows::automation::open_automation_window;
 use crate::windows::hotkeys::open_hotkeys_window;
 use crate::windows::logs::open_logs_window;
