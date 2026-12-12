@@ -261,7 +261,7 @@ console.log('')
       console.log('')
       console.log('Edit CHANGELOG.md manually, then run:')
       console.log(
-        '  git add package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json CHANGELOG.md'
+        '  git add package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json Package.appxmanifest CHANGELOG.md'
       )
       console.log(`  git commit -m "chore: release v${newVersion}"`)
       console.log(`  git tag -a v${newVersion} -m "Release v${newVersion}"`)

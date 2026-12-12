@@ -110,7 +110,7 @@ jobs:
           }
 
           $stage = Join-Path $env:RUNNER_TEMP "ntfy-msix"
-          $assets = Join-Path $stage "assets"
+          $assets = Join-Path $stage "Assets"
           $output = Join-Path $env:RUNNER_TEMP "Ntfy-Windows-x64-Store.msix"
 
           New-Item -ItemType Directory -Path $assets -Force | Out-Null
