@@ -1,11 +1,31 @@
+pub mod system;
+
 use tauri::AppHandle;
 use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
-pub mod system;
+#[cfg(target_os = "windows")]
+use tauri_plugin_opener::OpenerExt;
+
+use crate::platform::is_package_managed;
+
+#[cfg(target_os = "windows")]
+use crate::platform::is_msix;
+
+#[cfg(target_os = "windows")]
+const STORE_URL: &str = "ms-windows-store://pdp/?ProductId=9NVX3M9XCC39";
 
 pub fn check_updates(handle: &AppHandle) {
-    if crate::platform::is_package_managed() {
+    #[cfg(target_os = "windows")]
+    if is_msix() {
+        if let Err(error) = handle.opener().open_url(STORE_URL, None::<&str>) {
+            eprintln!("Failed to open Microsoft Store: {error}");
+        }
+
+        return;
+    }
+
+    if is_package_managed() {
         return;
     }
 
@@ -16,6 +36,7 @@ pub fn check_updates(handle: &AppHandle) {
             Ok(updater) => updater,
             Err(error) => {
                 eprintln!("Failed to initialize updater: {error}");
+
                 return;
             }
         };
@@ -29,6 +50,7 @@ pub fn check_updates(handle: &AppHandle) {
                     .await
                 {
                     eprintln!("Failed to install update: {error}");
+
                     return;
                 }
 
@@ -44,7 +66,7 @@ pub fn check_updates(handle: &AppHandle) {
     });
 }
 
-pub fn exit_app(app: &tauri::AppHandle) {
+pub fn exit_app(app: &AppHandle) {
     let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION);
 
     app.exit(0);

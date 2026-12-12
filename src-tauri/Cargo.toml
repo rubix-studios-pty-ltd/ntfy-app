@@ -34,7 +34,7 @@ tauri-plugin-opener = "2.7.3"
 tauri-plugin-process = "2.4.0"
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2.5.1"
-tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 url = "2.5.9"
 uuid = { version = "1.29.3", features = ["v4"] }
 xcap = "0.9.11"
@@ -52,7 +52,7 @@ windows = { version = "0.101.0", features = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.14.3", default-features = false, features = ["background", "async-io"] }
-ksni = "0.3.8"
+ksni = "0.3.9"
 volumecontrol = "0.1.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
