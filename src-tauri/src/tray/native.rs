@@ -1,8 +1,11 @@
+use std::thread;
+
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::autostart::{is_autostart_enabled, toggle_autostart};
+use crate::platform::is_msix;
 use crate::tray::{check_updates, exit_app};
 use crate::windows::automation::open_automation_window;
 use crate::windows::hotkeys::open_hotkeys_window;
@@ -35,15 +38,19 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let webhook = MenuItem::with_id(app, "webhook", "Webhook", true, None::<&str>)?;
     let logs = MenuItem::with_id(app, "logs", "Logs", true, None::<&str>)?;
 
-    let autostart_enabled = is_autostart_enabled(app.handle());
+    let packaged = is_msix();
+    let autostart_enabled = !packaged && is_autostart_enabled(app.handle());
+
     let autostart = CheckMenuItem::with_id(
         app,
         "autostart",
         "Startup",
-        true,
+        !packaged,
         autostart_enabled,
         None::<&str>,
     )?;
+
+    let startup_item = autostart.clone();
 
     let schedule = MenuItem::with_id(app, "schedule", "Schedule", true, None::<&str>)?;
     let hotkeys = MenuItem::with_id(app, "hotkeys", "Hotkeys", true, None::<&str>)?;
@@ -98,13 +105,15 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 open_webhook_window(app);
             }
             "autostart" => {
-                if let Err(error) = toggle_autostart(app) {
-                    eprintln!("Failed to toggle autostart: {error}");
-                } else if let Some(item) = app.menu().and_then(|menu| menu.get("autostart"))
-                    && let Some(check_item) = item.as_check_menuitem()
-                {
+                if packaged {
+                    sync_startup(app, &startup_item, true);
+                } else {
+                    if let Err(error) = toggle_autostart(app) {
+                        eprintln!("Failed to toggle autostart: {error}");
+                    }
+
                     let enabled = is_autostart_enabled(app);
-                    let _ = check_item.set_checked(enabled);
+                    let _ = startup_item.set_checked(enabled);
                 }
             }
             "hotkeys" => {
@@ -140,5 +149,31 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         })
         .build(app)?;
 
+    if packaged {
+        sync_startup(app.handle(), &autostart, false);
+    }
+
     Ok(())
+}
+
+fn sync_startup(app: &AppHandle, item: &CheckMenuItem<Wry>, toggle: bool) {
+    let _ = item.set_enabled(false);
+
+    let app = app.clone();
+    let item = item.clone();
+
+    thread::spawn(move || {
+        if toggle && let Err(error) = toggle_autostart(&app) {
+            eprintln!("Failed to toggle autostart: {error}");
+        }
+
+        let enabled = is_autostart_enabled(&app);
+
+        if let Err(error) = app.run_on_main_thread(move || {
+            let _ = item.set_checked(enabled);
+            let _ = item.set_enabled(true);
+        }) {
+            eprintln!("Failed to synchronise startup menu: {error}");
+        }
+    });
 }
