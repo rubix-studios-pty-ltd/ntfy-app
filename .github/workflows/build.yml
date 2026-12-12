@@ -93,6 +93,93 @@ jobs:
           args: ${{ matrix.args }}
           releaseAssetNamePattern: ${{ matrix.releaseAssetNamePattern }}
 
+      - name: Setup WinApp CLI
+        if: matrix.platform == 'windows-latest'
+        uses: microsoft/setup-WinAppCli@v0.3
+
+      - name: Build MSIX
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+              throw "Invalid release version: $version"
+          }
+
+          $stage = Join-Path $env:RUNNER_TEMP "ntfy-msix"
+          $assets = Join-Path $stage "assets"
+          $output = Join-Path $env:RUNNER_TEMP "Ntfy-Windows-x64-Store.msix"
+
+          New-Item -ItemType Directory -Path $assets -Force | Out-Null
+
+          Copy-Item `
+              "src-tauri/target/release/ntfy_app.exe" `
+              -Destination $stage
+
+          $patterns = @(
+              "AppList*.png"
+              "MedTile*.png"
+              "StoreLogo*.png"
+              "WideTile*.png"
+          )
+
+          foreach ($pattern in $patterns) {
+              $files = Get-ChildItem "assets" -Filter $pattern -File
+
+              if (!$files) {
+                  throw "Missing MSIX assets: $pattern"
+              }
+
+              $files | Copy-Item -Destination $assets
+          }
+
+          [xml]$manifest = Get-Content "Package.appxmanifest" -Raw
+
+          $expectedVersion = "$version.0"
+          $manifestVersion = $manifest.Package.Identity.Version
+
+          if ($manifestVersion -ne $expectedVersion) {
+              throw "MSIX version mismatch: $manifestVersion != $expectedVersion"
+          }
+
+          $manifest.Package.Identity.SetAttribute("ProcessorArchitecture", "x64")
+
+          $manifestPath = Join-Path $stage "Package.appxmanifest"
+
+          $manifest.Save($manifestPath)
+
+          winapp pack "$stage" `
+              --manifest "$manifestPath" `
+              --executable ntfy_app.exe `
+              --output "$output" `
+              --no-sign
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "MSIX packaging failed"
+          }
+
+          if (!(Test-Path "$output")) {
+              throw "MSIX package was not generated"
+          }
+
+      - name: Upload MSIX
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "${{ github.ref_name }}" `
+              "$env:RUNNER_TEMP/Ntfy-Windows-x64-Store.msix" `
+              --clobber
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "MSIX upload failed"
+          }
+
   sign-linux:
     needs: release
     runs-on: ubuntu-26.04

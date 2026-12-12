@@ -91,3 +91,20 @@ src-tauri/target/
 src-tauri/gen/
 .env*
 *.sqlite*
+
+# MSIX artifacts
+*.msix
+*.msixbundle
+*.msixupload
+*.appx
+*.appxbundle
+*.appxupload
+dist-msix/
+
+# Private signing
+*.pfx
+*.p12
+*.pvk
+
+# Development certificate
+devcert.pfx

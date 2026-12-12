@@ -72,6 +72,15 @@ if (arg === 'major') {
   fail('Invalid version format. Use x.y.z (e.g., 1.2.3)')
 }
 
+const versionParts = newVersion.split('.').map(Number)
+
+if (
+  versionParts.some((part) => !Number.isInteger(part) || part < 0 || part > 65535) ||
+  versionParts[0] === 0
+) {
+  fail('Version is incompatible with Microsoft Store MSIX requirements')
+}
+
 console.log(`${colors.BLUE}Release${colors.NC}`)
 console.log(`  current : ${colors.DIM}${currentVersion}${colors.NC}`)
 console.log(`  next    : ${colors.GREEN}${newVersion}${colors.NC}`)
@@ -135,6 +144,24 @@ console.log('')
     cargo = cargo.replace(/^(version\s*=\s*)"[^"]*"/m, `$1"${newVersion}"`)
     fs.writeFileSync(cargoPath, cargo)
     ok('src-tauri/Cargo.toml')
+
+    const manifestPath = path.join(ROOT_DIR, 'Package.appxmanifest')
+    const manifest = fs.readFileSync(manifestPath, 'utf-8')
+
+    const msixVersion = `${newVersion}.0`
+    const identityPattern = /(<Identity\b[^>]*?\bVersion\s*=\s*")[^"]*(")/
+
+    if (!identityPattern.test(manifest)) {
+      fail('Cannot locate MSIX package identity version')
+    }
+
+    const updatedManifest = manifest.replace(
+      identityPattern,
+      (_, prefix, suffix) => `${prefix}${msixVersion}${suffix}`
+    )
+
+    fs.writeFileSync(manifestPath, updatedManifest)
+    ok('Package.appxmanifest')
 
     step('Regenerating Cargo.lock')
     execSync('cargo generate-lockfile --quiet', {
@@ -245,7 +272,7 @@ console.log('')
     step('Creating release commit')
 
     execSync(
-      'git add package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json CHANGELOG.md',
+      'git add package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json Package.appxmanifest CHANGELOG.md',
       { stdio: 'pipe' }
     )
     execSync(`git commit -m "chore: release v${newVersion}"`, {
