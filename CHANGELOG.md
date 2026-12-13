@@ -1,3 +1,20 @@
+
+## [1.4.0] - 2026-12-13
+
+### Added
+
+- add Microsoft Store MSIX packaging
+- **desktop**: add startup task for Ntfy App
+- **autostart**: enhance Windows autostart management and sync
+
+### Fixed
+
+- **deps**: update next
+
+### Changed
+
+- **tray**: simplify package management check in tray menu
+
 ## [1.3.0] - 2026-11-30
 
 ### Breaking Changes
