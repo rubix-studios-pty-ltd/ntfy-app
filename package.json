@@ -58,14 +58,14 @@
     "pnpm": ">=10"
   },
   "dependencies": {
-    "@dnd-kit/react": "^0.5.3",
+    "@dnd-kit/react": "^0.5.4",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-global-shortcut": "^2.4.1",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "gemoji": "^8.1.0",
-    "lucide-react": "^1.90.0",
+    "lucide-react": "^1.91.0",
     "next": "^16.5.1",
     "next-themes": "^0.4.6",
     "radix-ui": "^1.8.4",
@@ -79,9 +79,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@tailwindcss/postcss": "^4.3.5",
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
