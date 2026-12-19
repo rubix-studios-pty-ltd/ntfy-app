@@ -28,7 +28,7 @@ static TRAY_ICONS: LazyLock<Vec<ksni::Icon>> = LazyLock::new(|| {
 
         let data = image
             .rgba()
-            .chunks_exact(4)
+            .as_chunks::<4>()
             .flat_map(|rgba| [rgba[3], rgba[0], rgba[1], rgba[2]])
             .collect();
 
