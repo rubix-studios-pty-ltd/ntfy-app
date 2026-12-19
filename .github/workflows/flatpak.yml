@@ -1,10 +1,13 @@
-name: Flatpak Source Build
+name: Flatpak Build
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
+  workflow_call:
+    inputs:
+      prevalidated:
+        description: CI already passed in the calling workflow
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,8 +17,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate:
+    name: Validate Flatpak
+    if: ${{ !inputs.prevalidated }}
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   flatpak:
-    if: github.event_name == 'workflow_dispatch' || vars.NTFY_BUILD_SOURCE_FLATPAK == 'true'
+    needs: validate
+    if: ${{ !cancelled() && (needs.validate.result == 'success' || (inputs.prevalidated && needs.validate.result == 'skipped')) }}
     runs-on: ubuntu-26.04
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
