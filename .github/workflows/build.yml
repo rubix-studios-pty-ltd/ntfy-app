@@ -1,4 +1,4 @@
-name: Release
+name: Main Release
 
 on:
   push:
@@ -9,8 +9,18 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  validate:
+    name: Validate Release
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   release:
+    needs: validate
     permissions:
       contents: write
     strategy:
@@ -64,9 +74,6 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Next.js
-        run: pnpm run build:ui
-
       - name: Read Version
         id: version
         shell: bash
@@ -79,7 +86,7 @@ jobs:
           echo "version=v$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build Tauri
-        uses: tauri-apps/tauri-action@v1.0.0
+        uses: tauri-apps/tauri-action@v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -249,3 +256,13 @@ jobs:
           test "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true
           cd "$RUNNER_TEMP/ntfy-signing"
           gh release upload "$RELEASE_TAG" ./*.asc --clobber
+
+  flatpak:
+    name: Build Flatpak
+    if: vars.NTFY_BUILD_SOURCE_FLATPAK == 'true'
+    needs: validate
+    uses: ./.github/workflows/flatpak.yml
+    permissions:
+      contents: read
+    with:
+      prevalidated: true
