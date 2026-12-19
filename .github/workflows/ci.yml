@@ -30,6 +30,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Trivy Scan
+        uses: aquasecurity/trivy-action@master
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: "true"
+        with:
+          scan-type: fs
+          scan-ref: "."
+          scanners: "vuln,secret"
+          severity: "HIGH,CRITICAL"
+          ignore-unfixed: false
+          exit-code: "1"
+          format: table
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6.1.1
 
@@ -83,19 +96,6 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-
-      - name: Trivy Scan
-        uses: aquasecurity/trivy-action@master
-        env:
-          TRIVY_INCLUDE_DEV_DEPS: "true"
-        with:
-          scan-type: fs
-          scan-ref: "."
-          scanners: "vuln,secret"
-          severity: "HIGH,CRITICAL"
-          ignore-unfixed: false
-          exit-code: "1"
-          format: table
 
       - name: Download Frontend
         uses: actions/download-artifact@v8.0.2
