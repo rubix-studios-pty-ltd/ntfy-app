@@ -34,7 +34,7 @@ tauri-plugin-opener = "2.7.3"
 tauri-plugin-process = "2.4.0"
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2.5.1"
-tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 url = "2.5.9"
 uuid = { version = "1.29.3", features = ["v4"] }
 xcap = "0.9.11"
