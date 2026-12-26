@@ -263,8 +263,6 @@ fn monitor_tray(app: &AppHandle) {
 
             let handle = state.0.clone();
 
-            drop(state);
-
             if block_on(handle.update(|_| ())).is_none() {
                 set_tray_available(&app, false);
 
