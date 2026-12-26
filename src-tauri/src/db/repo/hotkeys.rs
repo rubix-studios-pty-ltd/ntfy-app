@@ -1,5 +1,6 @@
-use rusqlite::{Connection, params};
 use std::collections::HashSet;
+
+use rusqlite::{Connection, params};
 
 use crate::db::models::HotkeySettings;
 
@@ -24,6 +25,7 @@ pub fn get_hotkeys(connection: &Connection) -> Result<HotkeySettings, String> {
 
     for row in rows {
         let (action, shortcut) = row.map_err(|error| error.to_string())?;
+
         match action.as_str() {
             "next_topic" => settings.next_topic = shortcut,
             "delete_notifications" => settings.delete_notifications = shortcut,
@@ -91,6 +93,7 @@ pub fn update_hotkeys(
     }
 
     transaction.commit().map_err(|error| error.to_string())?;
+
     get_hotkeys(connection)
 }
 
@@ -122,21 +125,27 @@ fn canonical(value: &str) -> Result<String, String> {
     }
 
     let key = key.ok_or_else(|| "Shortcut must include a key".to_string())?;
+
     let mut parts = Vec::with_capacity(5);
 
     if ctrl {
         parts.push("Ctrl");
     }
+
     if alt {
         parts.push("Alt");
     }
+
     if shift {
         parts.push("Shift");
     }
+
     if meta {
         parts.push("Meta");
     }
+
     parts.push(key);
+
     Ok(parts.join("+"))
 }
 

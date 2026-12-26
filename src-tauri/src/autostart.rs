@@ -1,16 +1,23 @@
-use std::io;
+use std::io::{Error, Result};
 
-use tauri::AppHandle;
-use tauri_plugin_autostart::ManagerExt;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+use std::io::ErrorKind;
 
 #[cfg(target_os = "linux")]
-use std::{fs, path::PathBuf};
+use std::fs::{create_dir_all, read_to_string, write};
+
+#[cfg(target_os = "linux")]
+use std::path::PathBuf;
 
 #[cfg(target_os = "linux")]
 use ashpd::desktop::background::Background;
 
+use tauri::AppHandle;
+
 #[cfg(target_os = "linux")]
-use tauri::{Manager, async_runtime};
+use tauri::{Manager, async_runtime::block_on};
+
+use tauri_plugin_autostart::ManagerExt;
 
 #[cfg(target_os = "windows")]
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
@@ -45,7 +52,7 @@ pub fn is_autostart_enabled(app: &AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
 }
 
-pub fn enable_autostart(app: &AppHandle) -> io::Result<()> {
+pub fn enable_autostart(app: &AppHandle) -> Result<()> {
     #[cfg(target_os = "windows")]
     if is_msix() {
         return msix_set_enabled(true);
@@ -58,10 +65,10 @@ pub fn enable_autostart(app: &AppHandle) -> io::Result<()> {
 
     app.autolaunch()
         .enable()
-        .map_err(|error| io::Error::other(error.to_string()))
+        .map_err(|error| Error::other(error.to_string()))
 }
 
-pub fn disable_autostart(app: &AppHandle) -> io::Result<()> {
+pub fn disable_autostart(app: &AppHandle) -> Result<()> {
     #[cfg(target_os = "windows")]
     if is_msix() {
         return msix_set_enabled(false);
@@ -74,10 +81,10 @@ pub fn disable_autostart(app: &AppHandle) -> io::Result<()> {
 
     app.autolaunch()
         .disable()
-        .map_err(|error| io::Error::other(error.to_string()))
+        .map_err(|error| Error::other(error.to_string()))
 }
 
-pub fn toggle_autostart(app: &AppHandle) -> io::Result<bool> {
+pub fn toggle_autostart(app: &AppHandle) -> Result<bool> {
     #[cfg(target_os = "windows")]
     if is_msix() {
         let enabled = !msix_is_enabled()?;
@@ -99,13 +106,13 @@ pub fn toggle_autostart(app: &AppHandle) -> io::Result<bool> {
 }
 
 #[cfg(target_os = "windows")]
-fn msix_task() -> io::Result<StartupTask> {
-    init_mta().map_err(io::Error::other)?;
+fn msix_task() -> Result<StartupTask> {
+    init_mta().map_err(Error::other)?;
 
     StartupTask::GetAsync(&HSTRING::from(TASK_ID))
-        .map_err(io::Error::other)?
+        .map_err(Error::other)?
         .join()
-        .map_err(io::Error::other)
+        .map_err(Error::other)
 }
 
 #[cfg(target_os = "windows")]
@@ -117,16 +124,16 @@ fn msix_state_enabled(state: StartupTaskState) -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn msix_is_enabled() -> io::Result<bool> {
-    let state = msix_task()?.State().map_err(io::Error::other)?;
+fn msix_is_enabled() -> Result<bool> {
+    let state = msix_task()?.State().map_err(Error::other)?;
 
     Ok(msix_state_enabled(state))
 }
 
 #[cfg(target_os = "windows")]
-fn msix_set_enabled(enabled: bool) -> io::Result<()> {
+fn msix_set_enabled(enabled: bool) -> Result<()> {
     let task = msix_task()?;
-    let state = task.State().map_err(io::Error::other)?;
+    let state = task.State().map_err(Error::other)?;
 
     if msix_state_enabled(state) == enabled {
         return Ok(());
@@ -134,46 +141,46 @@ fn msix_set_enabled(enabled: bool) -> io::Result<()> {
 
     if enabled {
         if state == StartupTaskState::DisabledByUser {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
                 "Startup must be enabled through Windows Settings",
             ));
         }
 
         if state == StartupTaskState::DisabledByPolicy {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
                 "Startup is disabled by Windows policy",
             ));
         }
 
         let state = task
             .RequestEnableAsync()
-            .map_err(io::Error::other)?
+            .map_err(Error::other)?
             .join()
-            .map_err(io::Error::other)?;
+            .map_err(Error::other)?;
 
         if !msix_state_enabled(state) {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
                 "Windows did not enable startup",
             ));
         }
     } else {
         if state == StartupTaskState::EnabledByPolicy {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
                 "Startup is enforced by Windows policy",
             ));
         }
 
-        task.Disable().map_err(io::Error::other)?;
+        task.Disable().map_err(Error::other)?;
 
-        let state = task.State().map_err(io::Error::other)?;
+        let state = task.State().map_err(Error::other)?;
 
         if msix_state_enabled(state) {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
                 "Windows did not disable startup",
             ));
         }
@@ -183,47 +190,47 @@ fn msix_set_enabled(enabled: bool) -> io::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
-fn flatpak_state_path(app: &AppHandle) -> io::Result<PathBuf> {
+fn flatpak_state_path(app: &AppHandle) -> Result<PathBuf> {
     app.path()
         .app_config_dir()
         .map(|path| path.join("autostart.state"))
-        .map_err(io::Error::other)
+        .map_err(Error::other)
 }
 
 #[cfg(target_os = "linux")]
 fn flatpak_is_enabled(app: &AppHandle) -> bool {
     flatpak_state_path(app)
-        .and_then(fs::read_to_string)
+        .and_then(read_to_string)
         .is_ok_and(|value| value.trim() == "true")
 }
 
 #[cfg(target_os = "linux")]
-fn flatpak_set_enabled(app: &AppHandle, enabled: bool) -> io::Result<()> {
-    let actual = async_runtime::block_on(async {
+fn flatpak_set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
+    let actual = block_on(async {
         let response = Background::request()
             .reason("Receive Ntfy notifications in the background")
             .auto_start(enabled)
             .dbus_activatable(false)
             .send()
             .await
-            .map_err(io::Error::other)?
+            .map_err(Error::other)?
             .response()
-            .map_err(io::Error::other)?;
+            .map_err(Error::other)?;
 
-        Ok::<bool, io::Error>(response.auto_start())
+        Ok::<bool, Error>(response.auto_start())
     })?;
 
     let path = flatpak_state_path(app)?;
 
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+        create_dir_all(parent)?;
     }
 
-    fs::write(path, actual.to_string())?;
+    write(path, actual.to_string())?;
 
     if actual != enabled {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
+        return Err(Error::new(
+            ErrorKind::PermissionDenied,
             "Autostart request was not granted",
         ));
     }

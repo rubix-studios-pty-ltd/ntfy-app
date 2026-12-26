@@ -1,7 +1,9 @@
-use serde::{Deserialize, Serialize};
-use std::fs;
+use std::fs::{create_dir_all, read_to_string, write};
 use std::path::PathBuf;
-use tauri::Manager;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{from_str, to_string_pretty};
+use tauri::{AppHandle, Manager};
 
 const CONFIG_FILE: &str = "ntfy-config.json";
 
@@ -10,7 +12,7 @@ pub struct AppConfig {
     pub instance_url: Option<String>,
 }
 
-fn config_path(app_handle: &tauri::AppHandle) -> PathBuf {
+fn config_path(app_handle: &AppHandle) -> PathBuf {
     app_handle
         .path()
         .app_config_dir()
@@ -18,35 +20,38 @@ fn config_path(app_handle: &tauri::AppHandle) -> PathBuf {
         .join(CONFIG_FILE)
 }
 
-pub fn load_config(app_handle: &tauri::AppHandle) -> AppConfig {
+pub fn load_config(app_handle: &AppHandle) -> AppConfig {
     let config_path = config_path(app_handle);
 
     if !config_path.exists() {
         return AppConfig { instance_url: None };
     }
 
-    match fs::read_to_string(&config_path) {
+    match read_to_string(&config_path) {
         Ok(content) => {
-            serde_json::from_str::<AppConfig>(&content).unwrap_or(AppConfig { instance_url: None })
+            from_str::<AppConfig>(&content).unwrap_or(AppConfig { instance_url: None })
         }
+
         Err(_) => AppConfig { instance_url: None },
     }
 }
 
-pub fn save_config(app_handle: &tauri::AppHandle, config: &AppConfig) -> Result<(), String> {
+pub fn save_config(app_handle: &AppHandle, config: &AppConfig) -> Result<(), String> {
     let config_path = config_path(app_handle);
 
     if let Some(parent) = config_path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        create_dir_all(parent).map_err(|error| error.to_string())?;
     }
 
-    let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    let json = to_string_pretty(config).map_err(|error| error.to_string())?;
 
-    fs::write(&config_path, json).map_err(|e| e.to_string())
+    write(&config_path, json).map_err(|error| error.to_string())
 }
 
-pub fn clear_instance(app_handle: &tauri::AppHandle) -> Result<(), String> {
+pub fn clear_instance(app_handle: &AppHandle) -> Result<(), String> {
     let mut config = load_config(app_handle);
+
     config.instance_url = None;
+
     save_config(app_handle, &config)
 }

@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
+
+use regex::Regex;
 use url::Url;
 
+use crate::automation::matcher::valid_priority_expression;
 use crate::automation::modules::{Validation, validate_config};
 use crate::db::models::AutomationInput;
 
@@ -28,8 +31,7 @@ pub fn validate_rule(rule: &AutomationInput) -> Result<(), String> {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            regex::Regex::new(pattern)
-                .map_err(|error| format!("Invalid regular expression: {error}"))?;
+            Regex::new(pattern).map_err(|error| format!("Invalid regular expression: {error}"))?;
         }
     }
 
@@ -40,7 +42,7 @@ pub fn validate_rule(rule: &AutomationInput) -> Result<(), String> {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            if !crate::automation::matcher::valid_priority_expression(value) {
+            if !valid_priority_expression(value) {
                 return Err(format!("Invalid priority condition: {value}"));
             }
         }
@@ -137,6 +139,7 @@ fn validate_program(
         .filter(|value| !value.is_empty())
     {
         let resolved = Path::new(directory).join(&path);
+
         return validate_file(field, &resolved);
     }
 

@@ -1,8 +1,13 @@
+use std::collections::HashSet;
+
+use chrono::Utc;
+use rusqlite::{Connection, OptionalExtension, Result as SqliteResult, params};
+use serde_json::{from_str, to_string};
+use uuid::Uuid;
+
 use crate::ntfy::models::{
     Credentials, Message, MessageQuery, Server, ServerInput, StoredMessage, Topic,
 };
-use rusqlite::{Connection, OptionalExtension, params};
-use std::collections::HashSet;
 
 pub fn servers(connection: &Connection) -> Result<Vec<Server>, String> {
     let mut statement = connection
@@ -27,7 +32,7 @@ pub fn servers(connection: &Connection) -> Result<Vec<Server>, String> {
             })
         })
         .map_err(|error| error.to_string())?
-        .collect::<Result<_, _>>()
+        .collect::<SqliteResult<_>>()
         .map_err(|error| error.to_string())
 }
 
@@ -66,7 +71,7 @@ pub fn save_server(
     let id = input
         .id
         .clone()
-        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
 
     if input.id.is_some() {
         let old = server(connection, &id)?;
@@ -145,7 +150,7 @@ pub fn topics(connection: &Connection) -> Result<Vec<Topic>, String> {
             })
         })
         .map_err(|error| error.to_string())?
-        .collect::<Result<_, _>>()
+        .collect::<SqliteResult<_>>()
         .map_err(|error| error.to_string())
 }
 
@@ -192,12 +197,7 @@ pub fn subscribe(
                 )
             )
             "#,
-            params![
-                uuid::Uuid::new_v4().to_string(),
-                server_id,
-                topic,
-                subscribed_at
-            ],
+            params![Uuid::new_v4().to_string(), server_id, topic, subscribed_at],
         )
         .map_err(|error| error.to_string())?;
 
@@ -224,6 +224,7 @@ pub fn reorder_servers(connection: &Connection, ids: &[String]) -> Result<(), St
         .into_iter()
         .map(|server| server.id)
         .collect::<Vec<_>>();
+
     validate_order(ids, &existing)?;
 
     let transaction = connection
@@ -267,8 +268,9 @@ pub fn reorder_topics(
     let existing = statement
         .query_map([server_id], |row| row.get::<_, String>(0))
         .map_err(|error| error.to_string())?
-        .collect::<rusqlite::Result<Vec<_>>>()
+        .collect::<SqliteResult<Vec<_>>>()
         .map_err(|error| error.to_string())?;
+
     drop(statement);
 
     validate_order(ids, &existing)?;
@@ -322,7 +324,7 @@ pub fn receive(connection: &Connection, topic_id: &str, message: &Message) -> Re
             )
             VALUES (?1, ?2, ?3)
             "#,
-            params![topic_id, message.id, chrono::Utc::now().timestamp()],
+            params![topic_id, message.id, Utc::now().timestamp()],
         )
         .map_err(|error| error.to_string())?;
 
@@ -341,6 +343,7 @@ pub fn receive(connection: &Connection, topic_id: &str, message: &Message) -> Re
 
     if inserted == 0 {
         transaction.commit().map_err(|error| error.to_string())?;
+
         return Ok(false);
     }
 
@@ -372,6 +375,7 @@ pub fn receive(connection: &Connection, topic_id: &str, message: &Message) -> Re
                     )
                     .map_err(|error| error.to_string())?;
             }
+
             "message_delete" | "message" => {
                 transaction
                     .execute(
@@ -385,6 +389,7 @@ pub fn receive(connection: &Connection, topic_id: &str, message: &Message) -> Re
                     )
                     .map_err(|error| error.to_string())?;
             }
+
             _ => {}
         }
     }
@@ -393,7 +398,7 @@ pub fn receive(connection: &Connection, topic_id: &str, message: &Message) -> Re
     let mut message_row_id = None;
 
     if message.event == "message" {
-        let payload = serde_json::to_string(message).map_err(|error| error.to_string())?;
+        let payload = to_string(message).map_err(|error| error.to_string())?;
 
         fresh = transaction
             .execute(
@@ -481,11 +486,12 @@ pub fn messages(
 
     rows.map(|row| {
         let (row_id, topic_id, is_read, payload) = row.map_err(|error| error.to_string())?;
+
         Ok(StoredMessage {
             row_id,
             topic_id,
             is_read,
-            message: serde_json::from_str(&payload).map_err(|error| error.to_string())?,
+            message: from_str(&payload).map_err(|error| error.to_string())?,
         })
     })
     .collect()
@@ -514,7 +520,7 @@ pub fn notification_target(
     connection: &Connection,
     row_id: i64,
 ) -> Result<Option<(String, Option<String>)>, String> {
-    let mut stmt = connection
+    let mut statement = connection
         .prepare(
             r#"
             SELECT topic_id, json_extract(payload, '$.click')
@@ -524,7 +530,8 @@ pub fn notification_target(
         )
         .map_err(|error| error.to_string())?;
 
-    stmt.query_row([row_id], |row| Ok((row.get(0)?, row.get(1)?)))
+    statement
+        .query_row([row_id], |row| Ok((row.get(0)?, row.get(1)?)))
         .optional()
         .map_err(|error| error.to_string())
 }
@@ -546,6 +553,7 @@ pub fn meta(connection: &Connection, key: &str) -> Result<Option<String>, String
 
 pub fn cleanup(connection: &Connection) -> Result<(), String> {
     cleanup_messages(connection)?;
+
     cleanup_receipts(connection)
 }
 
@@ -575,7 +583,7 @@ fn cleanup_receipts(connection: &Connection) -> Result<(), String> {
             DELETE FROM ntfy_receipts
             WHERE received_at < ?1
             "#,
-            [chrono::Utc::now().timestamp() - 30 * 24 * 60 * 60],
+            [Utc::now().timestamp() - 30 * 24 * 60 * 60],
         )
         .map_err(|error| error.to_string())?;
 

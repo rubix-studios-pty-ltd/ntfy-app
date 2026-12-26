@@ -5,6 +5,8 @@ use crate::db::models::AutomationRule;
 mod config;
 mod system;
 
+use config::number_config;
+
 const SET_VOLUME: &[ModuleField] = &[ModuleField {
     key: "volume",
     kind: FieldKind::Number,
@@ -51,17 +53,23 @@ pub fn execute(
 ) -> Result<(), String> {
     match module_id {
         "setVolume" => {
-            let volume = config::number_config(rule, "volume", context)?;
+            let volume = number_config(rule, "volume", context)?;
+
             system::set_volume(volume)
         }
+
         "increaseVolume" => {
-            let amount = config::number_config(rule, "amount", context)?;
+            let amount = number_config(rule, "amount", context)?;
+
             system::increase_volume(amount)
         }
+
         "decreaseVolume" => {
-            let amount = config::number_config(rule, "amount", context)?;
+            let amount = number_config(rule, "amount", context)?;
+
             system::decrease_volume(amount)
         }
+
         "toggleMute" => system::toggle_mute(),
 
         _ => Err(format!("Unknown sound module: {module_id}")),

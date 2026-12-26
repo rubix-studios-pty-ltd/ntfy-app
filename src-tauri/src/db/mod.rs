@@ -1,6 +1,14 @@
-use rusqlite::Connection;
+use std::fs::{create_dir_all, remove_file};
 use std::sync::{Arc, Mutex};
-use tauri::Manager;
+
+#[cfg(unix)]
+use std::fs::{Permissions, set_permissions};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+
+use rusqlite::Connection;
+use tauri::async_runtime::spawn_blocking;
+use tauri::{AppHandle, Manager, State};
 
 use crate::storage;
 
@@ -13,25 +21,20 @@ pub struct DbState {
     pub conn: Arc<Mutex<Connection>>,
 }
 
-pub fn init(app: &tauri::AppHandle) -> Result<DbState, String> {
+pub fn init(app: &AppHandle) -> Result<DbState, String> {
     let directory = app
         .path()
         .app_data_dir()
         .map_err(|error| error.to_string())?;
 
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    create_dir_all(&directory).map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700))
-            .map_err(|error| error.to_string())?;
-    }
+    set_permissions(&directory, Permissions::from_mode(0o700))
+        .map_err(|error| error.to_string())?;
 
     let path = directory.join("ntfy.sqlite");
-
     let pending = directory.join("ntfy.encrypted-pending.sqlite");
-
     let legacy = directory.join("automation.sqlite");
 
     let key = storage::key::database_key(path.exists() || pending.exists())?;
@@ -41,6 +44,7 @@ pub fn init(app: &tauri::AppHandle) -> Result<DbState, String> {
     }
 
     let connection = storage::encryption::open(&path, &key)?;
+
     storage::encryption::configure_runtime(&connection)?;
 
     migrations::run(&connection).map_err(|error| error.to_string())?;
@@ -63,8 +67,9 @@ pub fn init(app: &tauri::AppHandle) -> Result<DbState, String> {
             "automation.sqlite-journal",
         ] {
             let file = directory.join(name);
+
             if file.exists() {
-                std::fs::remove_file(file).map_err(|error| error.to_string())?;
+                remove_file(file).map_err(|error| error.to_string())?;
             }
         }
     }
@@ -76,17 +81,18 @@ pub fn init(app: &tauri::AppHandle) -> Result<DbState, String> {
     })
 }
 
-pub async fn run<T, F>(state: tauri::State<'_, DbState>, f: F) -> Result<T, String>
+pub async fn run<T, F>(state: State<'_, DbState>, f: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce(&Connection) -> Result<T, String> + Send + 'static,
 {
     let connection = state.conn.clone();
 
-    tauri::async_runtime::spawn_blocking(move || {
+    spawn_blocking(move || {
         let guard = connection
             .lock()
             .map_err(|_| "Database lock poisoned".to_string())?;
+
         f(&guard)
     })
     .await

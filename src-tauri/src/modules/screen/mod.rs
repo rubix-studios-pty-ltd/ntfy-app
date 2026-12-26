@@ -1,6 +1,9 @@
-use chrono::Local;
-use std::fs;
+use std::env::var_os;
+use std::fs::create_dir_all;
 use std::path::{Path, PathBuf};
+
+use chrono::Local;
+use sanitize_filename::sanitize;
 use xcap::Monitor;
 
 use crate::automation::matcher::MatchContext;
@@ -9,6 +12,8 @@ use crate::automation::tokens::replace_tokens;
 use crate::db::models::{ActionConfig, AutomationRule};
 
 mod config;
+
+use config::text_config;
 
 const FIELDS: &[ModuleField] = &[
     ModuleField {
@@ -48,16 +53,16 @@ pub fn execute(
 }
 
 fn take_screenshot(config: Option<&ActionConfig>, context: &MatchContext) -> Result<(), String> {
-    let directory = config::text_config(config, "directory")
+    let directory = text_config(config, "directory")
         .map(|value| replace_tokens(&value, context))
         .filter(|value| !value.trim().is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(default_directory);
 
-    fs::create_dir_all(&directory)
+    create_dir_all(&directory)
         .map_err(|error| format!("Failed to create screenshot directory: {error}"))?;
 
-    let filename = config::text_config(config, "filename")
+    let filename = text_config(config, "filename")
         .map(|value| replace_tokens(&value, context))
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(default_filename);
@@ -106,8 +111,8 @@ fn default_directory() -> PathBuf {
 }
 
 fn home_directory() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
+    var_os("HOME")
+        .or_else(|| var_os("USERPROFILE"))
         .map(PathBuf::from)
 }
 
@@ -116,7 +121,7 @@ fn default_filename() -> String {
 }
 
 fn unique_path(directory: &Path, filename: String) -> PathBuf {
-    let mut filename = sanitize_filename::sanitize(filename.trim());
+    let mut filename = sanitize(filename.trim());
 
     if filename.is_empty() {
         filename = default_filename();
@@ -147,6 +152,7 @@ fn unique_path(directory: &Path, filename: String) -> PathBuf {
 
 fn png_extension(filename: String) -> String {
     let mut path = PathBuf::from(filename);
+
     path.set_extension("png");
 
     path.file_name()

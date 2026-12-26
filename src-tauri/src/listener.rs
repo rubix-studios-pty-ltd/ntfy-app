@@ -19,7 +19,6 @@ pub(crate) async fn process_notification(
     message: &Message,
 ) -> Result<(), String> {
     let id = topic.id.clone();
-
     let stored = message.clone();
 
     let fresh = run(app.state::<DbState>(), move |connection| {
@@ -121,6 +120,6 @@ async fn should_show_notification(app: &AppHandle) -> Result<bool, String> {
 
     let end = repo::time_to_minutes(&day.end_time)
         .ok_or_else(|| "Invalid schedule end time".to_string())?;
-    
+
     Ok(current >= u32::from(start) && current < u32::from(end))
 }

@@ -1,3 +1,5 @@
+use regex::Regex;
+
 use crate::db::models::AutomationRule;
 
 #[derive(Debug, Clone)]
@@ -245,12 +247,14 @@ fn same_ascii_char(left: char, right: char) -> bool {
 }
 
 fn match_regex(message: &str, pattern: &str) -> Option<String> {
-    let re = regex::Regex::new(pattern).ok()?;
+    let re = Regex::new(pattern).ok()?;
     let captures = re.captures(message)?;
+
     let capture = captures
         .name("value")
         .or_else(|| captures.get(1))
         .or_else(|| captures.get(0))?;
+
     Some(capture.as_str().to_string())
 }
 

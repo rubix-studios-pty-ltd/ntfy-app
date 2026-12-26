@@ -1,19 +1,27 @@
+use std::path::Path;
+use std::time::Duration;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use reqwest::header::HeaderValue;
+use rusqlite::{Result as SqliteResult, params};
+use sanitize_filename::sanitize;
+use serde_json::json;
+use tauri::{AppHandle, Emitter, Manager, command};
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
+use zeroize::Zeroizing;
+
 use crate::db::models::NtfyPreferences;
 use crate::db::{DbState, repo::ntfy as repository, run};
 use crate::ntfy::http;
 use crate::ntfy::models::*;
 use crate::ntfy::service::{self, ServiceState};
 use crate::ntfy::validation::validate_display;
-
-use base64::{Engine, engine::general_purpose::STANDARD};
-use reqwest::header::HeaderValue;
-use rusqlite::params;
-use tauri::{AppHandle, Emitter, Manager};
-use zeroize::Zeroizing;
+use crate::windows::main::show_main_window;
 
 const MAX_ATTACHMENT_BYTES: usize = 15 * 1024 * 1024;
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_snapshot(app: AppHandle) -> Result<Snapshot, String> {
     let (servers, topics) = run(app.state::<DbState>(), |connection| {
         let servers = repository::servers(connection)?;
@@ -31,7 +39,7 @@ pub async fn ntfy_snapshot(app: AppHandle) -> Result<Snapshot, String> {
     })
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_reorder_servers(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
     run(app.state::<DbState>(), move |connection| {
         repository::reorder_servers(connection, &ids)
@@ -39,10 +47,11 @@ pub async fn ntfy_reorder_servers(app: AppHandle, ids: Vec<String>) -> Result<()
     .await?;
 
     let _ = app.emit("ntfy:changed", "latest");
+
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_reorder_topics(
     app: AppHandle,
     server_id: String,
@@ -54,10 +63,11 @@ pub async fn ntfy_reorder_topics(
     .await?;
 
     let _ = app.emit("ntfy:changed", "latest");
+
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_save_server(app: AppHandle, mut input: ServerInput) -> Result<(), String> {
     let state = app.state::<ServiceState>();
 
@@ -120,6 +130,7 @@ pub async fn ntfy_save_server(app: AppHandle, mut input: ServerInput) -> Result<
     };
 
     http::verify_account(&state.client, &input.url, &credentials).await?;
+
     service::stop(&app).await;
 
     let result = run(app.state::<DbState>(), move |connection| {
@@ -137,7 +148,7 @@ pub async fn ntfy_save_server(app: AppHandle, mut input: ServerInput) -> Result<
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_remove_server(app: AppHandle, id: String) -> Result<(), String> {
     let state = app.state::<ServiceState>();
 
@@ -169,7 +180,7 @@ pub async fn ntfy_remove_server(app: AppHandle, id: String) -> Result<(), String
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_topic_display(app: AppHandle) -> Result<Vec<TopicDisplay>, String> {
     run(app.state::<DbState>(), |connection| {
         let mut statement = connection
@@ -190,13 +201,13 @@ pub async fn ntfy_topic_display(app: AppHandle) -> Result<Vec<TopicDisplay>, Str
             })
             .map_err(|error| error.to_string())?;
 
-        rows.collect::<rusqlite::Result<Vec<_>>>()
+        rows.collect::<SqliteResult<Vec<_>>>()
             .map_err(|error| error.to_string())
     })
     .await
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_update_display(
     app: AppHandle,
     id: String,
@@ -230,7 +241,7 @@ pub async fn ntfy_update_display(
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_subscribe(
     app: AppHandle,
     server_id: String,
@@ -239,6 +250,7 @@ pub async fn ntfy_subscribe(
     icon: Option<String>,
 ) -> Result<(), String> {
     let topic = http::validate_topic(&topic)?;
+
     let (display_name, icon) = validate_display(
         display_name.as_deref().unwrap_or(""),
         icon.as_deref().unwrap_or("bell"),
@@ -292,7 +304,7 @@ pub async fn ntfy_subscribe(
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_update_topic(
     app: AppHandle,
     id: String,
@@ -300,10 +312,12 @@ pub async fn ntfy_update_topic(
     remove: bool,
 ) -> Result<(), String> {
     let state = app.state::<ServiceState>();
+
     let _gate = state.gate.lock().await;
 
     if !remove {
         let topic_id = id.clone();
+
         run(app.state::<DbState>(), move |connection| {
             let affected = connection
                 .execute(
@@ -311,35 +325,44 @@ pub async fn ntfy_update_topic(
                     params![topic_id, muted],
                 )
                 .map_err(|error| error.to_string())?;
+
             if affected == 0 {
                 return Err("Topic not found".to_string());
             }
+
             Ok(())
         })
         .await?;
+
         state.set_muted(&id, muted);
     } else {
         service::stop(&app).await;
+
         let result = run(app.state::<DbState>(), move |connection| {
             let affected = connection
                 .execute("DELETE FROM ntfy_topics WHERE id=?1", [&id])
                 .map_err(|error| error.to_string())?;
+
             if affected == 0 {
                 return Err("Topic not found".to_string());
             }
+
             Ok(())
         })
         .await;
+
         let restart = service::start(&app).await;
+
         result?;
         restart?;
     }
 
     let _ = app.emit("ntfy:changed", "reset");
+
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_messages(
     app: AppHandle,
     query: MessageQuery,
@@ -354,7 +377,7 @@ pub async fn ntfy_messages(
     .await
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_message_action(
     app: AppHandle,
     row_id: Option<i64>,
@@ -405,32 +428,39 @@ fn ntfy_header(value: &str) -> Result<HeaderValue, String> {
 
     let mut result = String::new();
     let mut chunk = String::new();
+
     for ch in value.chars() {
         if chunk.len() + ch.len_utf8() > 42 {
             if !result.is_empty() {
                 result.push(' ');
             }
+
             result.push_str(&format!(
                 "=?UTF-8?B?{}?=",
                 STANDARD.encode(chunk.as_bytes())
             ));
+
             chunk.clear();
         }
+
         chunk.push(ch);
     }
+
     if !chunk.is_empty() {
         if !result.is_empty() {
             result.push(' ');
         }
+
         result.push_str(&format!(
             "=?UTF-8?B?{}?=",
             STANDARD.encode(chunk.as_bytes())
         ));
     }
+
     HeaderValue::from_str(&result).map_err(|_| "Invalid encoded notification metadata".to_string())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_publish(app: AppHandle, input: PublishInput) -> Result<(), String> {
     if (input.message.trim().is_empty() && input.attachment.is_none())
         || input.message.len() > 4096
@@ -476,13 +506,13 @@ pub async fn ntfy_publish(app: AppHandle, input: PublishInput) -> Result<(), Str
             return Err("Choose an attachment between 1 byte and 15 MB".to_string());
         }
 
-        let filename = sanitize_filename::sanitize(&attachment.name);
+        let filename = sanitize(&attachment.name);
 
         if filename.is_empty() || filename == "." || filename == ".." || filename.len() > 200 {
             return Err("Invalid attachment file name".to_string());
         }
 
-        let extension = std::path::Path::new(&filename)
+        let extension = Path::new(&filename)
             .extension()
             .and_then(|value| value.to_str())
             .unwrap_or("")
@@ -499,11 +529,13 @@ pub async fn ntfy_publish(app: AppHandle, input: PublishInput) -> Result<(), Str
 
         let title = ntfy_header(&input.title)?;
         let message = ntfy_header(&input.message)?;
+
         let tags = HeaderValue::from_bytes(input.tags.join(",").as_bytes())
             .map_err(|_| "Tags contain characters invalid for HTTP headers".to_string())?;
+
         client
             .post(http::endpoint(&server.url, &topic.topic)?)
-            .timeout(std::time::Duration::from_secs(120))
+            .timeout(Duration::from_secs(120))
             .header("X-Filename", ntfy_header(&filename)?)
             .header("X-Title", title)
             .header("X-Message", message)
@@ -514,8 +546,8 @@ pub async fn ntfy_publish(app: AppHandle, input: PublishInput) -> Result<(), Str
     } else {
         client
             .post(http::endpoint(&server.url, "")?)
-            .timeout(std::time::Duration::from_secs(20))
-            .json(&serde_json::json!({
+            .timeout(Duration::from_secs(20))
+            .json(&json!({
                 "topic": topic.topic,
                 "title": input.title,
                 "message": input.message,
@@ -530,7 +562,7 @@ pub async fn ntfy_publish(app: AppHandle, input: PublishInput) -> Result<(), Str
     Ok(())
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_reconnect(app: AppHandle) -> Result<(), String> {
     let state = app.state::<ServiceState>();
 
@@ -539,7 +571,7 @@ pub async fn ntfy_reconnect(app: AppHandle) -> Result<(), String> {
     service::restart(&app).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_preferences(
     app: AppHandle,
     preview: Option<bool>,
@@ -574,20 +606,20 @@ pub async fn ntfy_preferences(
     .await
 }
 
-#[tauri::command]
+#[command]
 pub fn ntfy_open_url(app: AppHandle, url: String) -> Result<(), String> {
-    let url = url::Url::parse(&url).map_err(|_| "Invalid link".to_string())?;
+    let url = Url::parse(&url).map_err(|_| "Invalid link".to_string())?;
 
     if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
         return Err("Only HTTPS links without embedded credentials can be opened".to_string());
     }
 
-    tauri_plugin_opener::OpenerExt::opener(&app)
+    app.opener()
         .open_url(url.as_str(), None::<&str>)
         .map_err(|_| "Cannot open this link".to_string())
 }
 
-#[tauri::command]
+#[command]
 pub async fn get_url(app: AppHandle) -> Result<Option<String>, String> {
     run(app.state::<DbState>(), |connection| {
         let servers = repository::servers(connection)?;
@@ -602,7 +634,7 @@ pub async fn get_url(app: AppHandle) -> Result<Option<String>, String> {
     .await
 }
 
-#[tauri::command]
+#[command]
 pub async fn ntfy_notification_click(
     app: AppHandle,
     row_id: Option<i64>,
@@ -617,15 +649,17 @@ pub async fn ntfy_notification_click(
     };
 
     if let Some((_, Some(click))) = target.as_ref()
-        && let Ok(parsed) = url::Url::parse(click)
+        && let Ok(parsed) = Url::parse(click)
         && parsed.scheme() == "https"
         && parsed.username().is_empty()
         && parsed.password().is_none()
     {
         ntfy_open_url(app, click.clone())?;
+
         return Ok(None);
     }
 
-    crate::windows::main::show_main_window(&app);
+    show_main_window(&app);
+
     Ok(target.map(|(topic_id, _)| topic_id))
 }

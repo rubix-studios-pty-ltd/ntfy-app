@@ -24,6 +24,7 @@ pub fn open_webhook_window(app: &AppHandle) {
             let _ = window.show();
             let _ = window.set_focus();
         }
+
         Err(error) => {
             eprintln!("Failed to create webhook window: {error}");
         }

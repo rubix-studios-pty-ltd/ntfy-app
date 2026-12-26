@@ -1,14 +1,20 @@
-use super::models::Credentials;
-use base64::{Engine, engine::general_purpose::STANDARD};
-use futures_util::StreamExt;
-use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use std::time::Duration;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use chrono::{DateTime, Utc};
+use futures_util::StreamExt;
+use reqwest::header::{AUTHORIZATION, DATE, HeaderValue};
+use reqwest::redirect::Policy;
+use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use serde_json::{Value, from_slice};
 use url::Url;
 use zeroize::Zeroizing;
 
+use super::models::Credentials;
+
 pub fn client() -> Result<Client, String> {
     Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+        .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(15))
         .read_timeout(Duration::from_secs(90))
         .tcp_keepalive(Duration::from_secs(30))
@@ -81,20 +87,24 @@ pub fn authenticate(
 ) -> Result<RequestBuilder, String> {
     let header = match credentials.auth_kind.as_str() {
         "none" => return Ok(request),
+
         "basic" => {
             let pair = Zeroizing::new(format!("{}:{}", credentials.username, credentials.secret));
+
             Zeroizing::new(format!("Basic {}", STANDARD.encode(pair.as_bytes())))
         }
+
         "token" => Zeroizing::new(format!("Bearer {}", credentials.secret)),
+
         _ => return Err("Unsupported authentication method".to_string()),
     };
 
-    let mut value = reqwest::header::HeaderValue::from_str(&header)
+    let mut value = HeaderValue::from_str(&header)
         .map_err(|_| "Credentials contain invalid header characters".to_string())?;
 
     value.set_sensitive(true);
 
-    Ok(request.header(reqwest::header::AUTHORIZATION, value))
+    Ok(request.header(AUTHORIZATION, value))
 }
 
 pub fn status_error(status: StatusCode) -> String {
@@ -139,7 +149,6 @@ pub async fn verify_account(
     .await?;
 
     let mut stream = response.bytes_stream();
-
     let mut body = Zeroizing::new(Vec::new());
 
     while let Some(chunk) = stream.next().await {
@@ -152,20 +161,17 @@ pub async fn verify_account(
         body.extend_from_slice(&chunk);
     }
 
-    let account: serde_json::Value = serde_json::from_slice(&body)
+    let account: Value = from_slice(&body)
         .map_err(|_| "The server did not return a valid ntfy account".to_string())?;
 
-    if !account
-        .get("limits")
-        .is_some_and(serde_json::Value::is_object)
-    {
+    if !account.get("limits").is_some_and(Value::is_object) {
         return Err("The URL did not return the ntfy account API".to_string());
     }
 
     if credentials.auth_kind != "none"
         && account
             .get("username")
-            .and_then(|value| value.as_str())
+            .and_then(Value::as_str)
             .is_none_or(|value| value.is_empty() || value == "*")
     {
         return Err("The server did not authenticate this account".to_string());
@@ -184,7 +190,7 @@ pub async fn verify_topic(
 
     url.query_pairs_mut()
         .append_pair("poll", "1")
-        .append_pair("since", &chrono::Utc::now().timestamp().to_string());
+        .append_pair("since", &Utc::now().timestamp().to_string());
 
     let response = checked(authenticate(
         client.get(url).timeout(Duration::from_secs(20)),
@@ -194,11 +200,11 @@ pub async fn verify_topic(
 
     let timestamp = response
         .headers()
-        .get(reqwest::header::DATE)
+        .get(DATE)
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| chrono::DateTime::parse_from_rfc2822(value).ok())
+        .and_then(|value| DateTime::parse_from_rfc2822(value).ok())
         .map(|date| date.timestamp())
-        .unwrap_or_else(|| chrono::Utc::now().timestamp());
+        .unwrap_or_else(|| Utc::now().timestamp());
 
     Ok(timestamp)
 }

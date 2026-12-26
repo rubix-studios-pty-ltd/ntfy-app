@@ -1,12 +1,17 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+use tauri::async_runtime::spawn;
+use tauri::{
+    AppHandle, Manager, Result, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    WindowEvent,
+};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 use crate::tray::system::{sync_tray_label, tray_available};
 
 static MAIN_WINDOW_BUILDING: AtomicBool = AtomicBool::new(false);
 
-pub fn setup_window_events(window: &tauri::Window, event: &WindowEvent) {
+pub fn setup_window_events(window: &Window, event: &WindowEvent) {
     if window.label() != "main" {
         return;
     }
@@ -14,6 +19,7 @@ pub fn setup_window_events(window: &tauri::Window, event: &WindowEvent) {
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             let app = window.app_handle().clone();
+
             let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION);
 
             if tray_available(&app) {
@@ -25,6 +31,7 @@ pub fn setup_window_events(window: &tauri::Window, event: &WindowEvent) {
 
         WindowEvent::Resized(_) if window.is_minimized().unwrap_or(false) => {
             let app = window.app_handle().clone();
+
             let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION);
 
             if tray_available(&app) {
@@ -60,6 +67,7 @@ pub fn hide_main_window(app: &AppHandle) -> &'static str {
     if !tray_available(app) {
         let _ = window.set_skip_taskbar(false);
         let _ = window.minimize();
+
         return "Show";
     }
 
@@ -85,7 +93,7 @@ pub fn show_main_window(app: &AppHandle) -> &'static str {
 
     let app = app.clone();
 
-    tauri::async_runtime::spawn(async move {
+    spawn(async move {
         match create_main_window(&app) {
             Ok(window) => {
                 let _ = window.set_skip_taskbar(false);
@@ -100,13 +108,14 @@ pub fn show_main_window(app: &AppHandle) -> &'static str {
         }
 
         MAIN_WINDOW_BUILDING.store(false, Ordering::Release);
+
         sync_tray_label(&app);
     });
 
     "Hide"
 }
 
-fn create_main_window(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+fn create_main_window(app: &AppHandle) -> Result<WebviewWindow> {
     let url = WebviewUrl::App("/".into());
 
     WebviewWindowBuilder::new(app, "main", url)

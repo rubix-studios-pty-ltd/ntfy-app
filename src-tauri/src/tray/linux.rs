@@ -1,8 +1,14 @@
-use std::sync::LazyLock;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex};
+use std::thread::{sleep, spawn};
+use std::time::Duration;
 
-use ksni::TrayMethods;
-use tauri::Manager;
+use ksni::menu::{CheckmarkItem, StandardItem, Submenu};
+use ksni::{Category, Handle, Icon, MenuItem, Tray, TrayMethods};
+use tauri::async_runtime::{block_on, spawn as spawn_async};
+use tauri::image::Image;
+use tauri::{App, AppHandle, Manager, Result};
 
 use crate::autostart::{is_autostart_enabled, toggle_autostart};
 use crate::platform::is_package_managed;
@@ -16,7 +22,7 @@ use crate::windows::webhook::open_webhook_window;
 
 static TRAY_AVAILABLE: AtomicBool = AtomicBool::new(false);
 
-static TRAY_ICONS: LazyLock<Vec<ksni::Icon>> = LazyLock::new(|| {
+static TRAY_ICONS: LazyLock<Vec<Icon>> = LazyLock::new(|| {
     [
         include_bytes!("../../../assets/ntfy-16x16.png").as_slice(),
         include_bytes!("../../../assets/ntfy-32x32.png").as_slice(),
@@ -24,7 +30,7 @@ static TRAY_ICONS: LazyLock<Vec<ksni::Icon>> = LazyLock::new(|| {
     ]
     .into_iter()
     .map(|bytes| {
-        let image = tauri::image::Image::from_bytes(bytes).expect("Valid tray icon PNG");
+        let image = Image::from_bytes(bytes).expect("Valid tray icon PNG");
 
         let data = image
             .rgba()
@@ -34,7 +40,7 @@ static TRAY_ICONS: LazyLock<Vec<ksni::Icon>> = LazyLock::new(|| {
             .flat_map(|rgba| [rgba[3], rgba[0], rgba[1], rgba[2]])
             .collect();
 
-        ksni::Icon {
+        Icon {
             width: image.width() as i32,
             height: image.height() as i32,
             data,
@@ -44,14 +50,14 @@ static TRAY_ICONS: LazyLock<Vec<ksni::Icon>> = LazyLock::new(|| {
 });
 
 pub struct NtfyTray {
-    app: tauri::AppHandle,
+    app: AppHandle,
     label: String,
     startup_enabled: bool,
 }
 
-struct TrayHandle(ksni::Handle<NtfyTray>);
+struct TrayHandle(Handle<NtfyTray>);
 
-impl ksni::Tray for NtfyTray {
+impl Tray for NtfyTray {
     fn id(&self) -> String {
         "ntfy_app".to_string()
     }
@@ -64,46 +70,23 @@ impl ksni::Tray for NtfyTray {
         String::new()
     }
 
-    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+    fn icon_pixmap(&self) -> Vec<Icon> {
         TRAY_ICONS.clone()
     }
 
-    fn category(&self) -> ksni::Category {
-        ksni::Category::ApplicationStatus
+    fn category(&self) -> Category {
+        Category::ApplicationStatus
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         toggle_window(&self.app);
     }
 
-    fn watcher_online(&self) {
-        TRAY_AVAILABLE.store(true, Ordering::Release);
-        sync_tray_label(&self.app);
-    }
-
-    fn watcher_offline(&self, _reason: ksni::OfflineReason) -> bool {
-        TRAY_AVAILABLE.store(false, Ordering::Release);
-
-        dispatch(&self.app, |app| {
-            if !tray_available(app)
-                && app
-                    .get_webview_window("main")
-                    .is_some_and(|window| !window.is_visible().unwrap_or(true))
-            {
-                show_main_window(app);
-            }
-        });
-
-        true
-    }
-
-    fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
-        use ksni::menu::*;
-
+    fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
             StandardItem {
                 label: self.label.clone(),
-                activate: Box::new(|tray: &mut Self| {
+                activate: Box::new(|tray: &mut Self, _xdg_token| {
                     toggle_window(&tray.app);
                 }),
                 ..Default::default()
@@ -112,7 +95,7 @@ impl ksni::Tray for NtfyTray {
             MenuItem::Separator,
             StandardItem {
                 label: "Automation".into(),
-                activate: Box::new(|tray: &mut Self| {
+                activate: Box::new(|tray: &mut Self, _xdg_token| {
                     dispatch(&tray.app, |app| {
                         open_automation_window(app);
                     });
@@ -122,7 +105,7 @@ impl ksni::Tray for NtfyTray {
             .into(),
             StandardItem {
                 label: "Webhook".into(),
-                activate: Box::new(|tray: &mut Self| {
+                activate: Box::new(|tray: &mut Self, _xdg_token| {
                     dispatch(&tray.app, |app| {
                         open_webhook_window(app);
                     });
@@ -130,13 +113,13 @@ impl ksni::Tray for NtfyTray {
                 ..Default::default()
             }
             .into(),
-            SubMenu {
+            Submenu {
                 label: "Settings".into(),
                 submenu: vec![
                     CheckmarkItem {
                         label: "Startup".into(),
                         checked: self.startup_enabled,
-                        activate: Box::new(|tray: &mut Self| {
+                        activate: Box::new(|tray: &mut Self, _xdg_token| {
                             toggle_startup(&tray.app);
                         }),
                         ..Default::default()
@@ -144,7 +127,7 @@ impl ksni::Tray for NtfyTray {
                     .into(),
                     StandardItem {
                         label: "Schedule".into(),
-                        activate: Box::new(|tray: &mut Self| {
+                        activate: Box::new(|tray: &mut Self, _xdg_token| {
                             dispatch(&tray.app, |app| {
                                 open_schedule_window(app);
                             });
@@ -154,7 +137,7 @@ impl ksni::Tray for NtfyTray {
                     .into(),
                     StandardItem {
                         label: "Hotkeys".into(),
-                        activate: Box::new(|tray: &mut Self| {
+                        activate: Box::new(|tray: &mut Self, _xdg_token| {
                             dispatch(&tray.app, |app| {
                                 open_hotkeys_window(app);
                             });
@@ -164,7 +147,7 @@ impl ksni::Tray for NtfyTray {
                     .into(),
                     StandardItem {
                         label: "Logs".into(),
-                        activate: Box::new(|tray: &mut Self| {
+                        activate: Box::new(|tray: &mut Self, _xdg_token| {
                             dispatch(&tray.app, |app| {
                                 open_logs_window(app);
                             });
@@ -180,7 +163,7 @@ impl ksni::Tray for NtfyTray {
             StandardItem {
                 label: "Update".into(),
                 enabled: !is_package_managed(),
-                activate: Box::new(|tray: &mut Self| {
+                activate: Box::new(|tray: &mut Self, _xdg_token| {
                     dispatch(&tray.app, |app| {
                         check_updates(app);
                     });
@@ -190,10 +173,10 @@ impl ksni::Tray for NtfyTray {
             .into(),
             StandardItem {
                 label: "Exit".into(),
-                activate: Box::new(|tray: &mut Self| {
+                activate: Box::new(|tray: &mut Self, _xdg_token| {
                     let app = tray.app.clone();
 
-                    std::thread::spawn(move || {
+                    spawn(move || {
                         exit_app(&app);
                     });
                 }),
@@ -204,25 +187,26 @@ impl ksni::Tray for NtfyTray {
     }
 }
 
-pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+pub fn setup_tray(app: &App) -> Result<()> {
     let tray = NtfyTray {
         app: app.handle().clone(),
         label: window_tray_label(app.handle()).into(),
         startup_enabled: is_autostart_enabled(app.handle()),
     };
 
-    TRAY_AVAILABLE.store(true, Ordering::Release);
-
-    match tauri::async_runtime::block_on(
+    match block_on(
         tray.disable_dbus_name(true)
             .assume_sni_available(true)
             .spawn(),
     ) {
         Ok(handle) => {
             app.manage(TrayHandle(handle));
+
+            monitor_tray(app.handle());
         }
         Err(error) => {
-            TRAY_AVAILABLE.store(false, Ordering::Release);
+            set_tray_available(app.handle(), false);
+
             eprintln!("Failed to spawn Linux ksni tray: {error}");
         }
     }
@@ -230,14 +214,11 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn tray_available(app: &tauri::AppHandle) -> bool {
-    TRAY_AVAILABLE.load(Ordering::Acquire)
-        && app
-            .try_state::<TrayHandle>()
-            .is_some_and(|state| !state.0.is_closed())
+pub fn tray_available(app: &AppHandle) -> bool {
+    TRAY_AVAILABLE.load(Ordering::Acquire) && app.try_state::<TrayHandle>().is_some()
 }
 
-pub fn sync_tray_label(app: &tauri::AppHandle) {
+pub fn sync_tray_label(app: &AppHandle) {
     dispatch(app, |app| {
         let label: String = window_tray_label(app).into();
 
@@ -247,7 +228,83 @@ pub fn sync_tray_label(app: &tauri::AppHandle) {
     });
 }
 
-fn toggle_window(app: &tauri::AppHandle) {
+fn set_tray_available(app: &AppHandle, available: bool) {
+    let previous = TRAY_AVAILABLE.swap(available, Ordering::AcqRel);
+
+    if available {
+        if !previous {
+            sync_tray_label(app);
+        }
+
+        return;
+    }
+
+    dispatch(app, |app| {
+        if !tray_available(app)
+            && app
+                .get_webview_window("main")
+                .is_some_and(|window| !window.is_visible().unwrap_or(true))
+        {
+            show_main_window(app);
+        }
+    });
+}
+
+fn monitor_tray(app: &AppHandle) {
+    let app = app.clone();
+
+    spawn(move || {
+        loop {
+            let Some(state) = app.try_state::<TrayHandle>() else {
+                set_tray_available(&app, false);
+
+                break;
+            };
+
+            let handle = state.0.clone();
+
+            if block_on(handle.update(|_| ())).is_none() {
+                set_tray_available(&app, false);
+
+                break;
+            }
+
+            if watcher_available() {
+                set_tray_available(&app, true);
+
+                break;
+            }
+
+            set_tray_available(&app, false);
+
+            sleep(Duration::from_secs(2));
+        }
+    });
+}
+
+fn watcher_available() -> bool {
+    Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--timeout",
+            "2",
+            "--dest",
+            "org.kde.StatusNotifierWatcher",
+            "--object-path",
+            "/StatusNotifierWatcher",
+            "--method",
+            "org.freedesktop.DBus.Properties.Get",
+            "org.kde.StatusNotifierWatcher",
+            "IsStatusNotifierHostRegistered",
+        ])
+        .output()
+        .is_ok_and(|output| {
+            output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "(<true>,)"
+        })
+}
+
+fn toggle_window(app: &AppHandle) {
     dispatch(app, |app| {
         toggle_main_window(app);
 
@@ -255,11 +312,11 @@ fn toggle_window(app: &tauri::AppHandle) {
     });
 }
 
-fn toggle_startup(app: &tauri::AppHandle) {
+fn toggle_startup(app: &AppHandle) {
     let app = app.clone();
 
-    std::thread::spawn(move || {
-        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    spawn(move || {
+        static LOCK: Mutex<()> = Mutex::new(());
 
         let Ok(_guard) = LOCK.lock() else {
             return;
@@ -277,7 +334,7 @@ fn toggle_startup(app: &tauri::AppHandle) {
     });
 }
 
-fn update_tray<F>(app: &tauri::AppHandle, update: F)
+fn update_tray<F>(app: &AppHandle, update: F)
 where
     F: FnOnce(&mut NtfyTray) + Send + 'static,
 {
@@ -286,15 +343,18 @@ where
     };
 
     let handle = state.0.clone();
+    let app = app.clone();
 
-    tauri::async_runtime::spawn(async move {
-        handle.update(update).await;
+    spawn_async(async move {
+        if handle.update(update).await.is_none() {
+            set_tray_available(&app, false);
+        }
     });
 }
 
-fn dispatch<F>(app: &tauri::AppHandle, action: F)
+fn dispatch<F>(app: &AppHandle, action: F)
 where
-    F: FnOnce(&tauri::AppHandle) + Send + 'static,
+    F: FnOnce(&AppHandle) + Send + 'static,
 {
     let app_handle = app.clone();
 

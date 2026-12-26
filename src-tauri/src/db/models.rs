@@ -1,6 +1,7 @@
+use std::collections::{BTreeMap, HashMap};
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
 
 pub type ActionConfig = HashMap<String, Value>;
 
@@ -111,25 +112,25 @@ pub enum DayKey {
 }
 
 impl DayKey {
-    pub const ALL: [DayKey; 7] = [
-        DayKey::Monday,
-        DayKey::Tuesday,
-        DayKey::Wednesday,
-        DayKey::Thursday,
-        DayKey::Friday,
-        DayKey::Saturday,
-        DayKey::Sunday,
+    pub const ALL: [Self; 7] = [
+        Self::Monday,
+        Self::Tuesday,
+        Self::Wednesday,
+        Self::Thursday,
+        Self::Friday,
+        Self::Saturday,
+        Self::Sunday,
     ];
 
     pub fn as_str(self) -> &'static str {
         match self {
-            DayKey::Monday => "monday",
-            DayKey::Tuesday => "tuesday",
-            DayKey::Wednesday => "wednesday",
-            DayKey::Thursday => "thursday",
-            DayKey::Friday => "friday",
-            DayKey::Saturday => "saturday",
-            DayKey::Sunday => "sunday",
+            Self::Monday => "monday",
+            Self::Tuesday => "tuesday",
+            Self::Wednesday => "wednesday",
+            Self::Thursday => "thursday",
+            Self::Friday => "friday",
+            Self::Saturday => "saturday",
+            Self::Sunday => "sunday",
         }
     }
 }

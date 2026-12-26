@@ -1,13 +1,13 @@
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, command};
 
 use crate::db::{DbState, models::HotkeySettings, repo, run};
 
-#[tauri::command]
+#[command]
 pub async fn get_hotkeys(app: AppHandle) -> Result<HotkeySettings, String> {
     run(app.state::<DbState>(), repo::hotkeys::get_hotkeys).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn update_hotkeys(
     app: AppHandle,
     input: HotkeySettings,
@@ -18,5 +18,6 @@ pub async fn update_hotkeys(
     .await?;
 
     let _ = app.emit("ntfy:hotkeys-changed", &settings);
+
     Ok(settings)
 }

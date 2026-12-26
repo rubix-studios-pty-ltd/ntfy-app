@@ -1,14 +1,20 @@
 pub mod hotkeys;
 pub mod ntfy;
-use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension, Row, params};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use super::models::{ActionConfig, AutomationRule, DayKey, ScheduleConfig, ScheduleInput};
 
 mod automation;
 mod logs;
 mod schedule;
+
+use std::io::Error as IoError;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::types::Type;
+use rusqlite::{
+    Connection, Error as SqliteError, OptionalExtension, Result as SqliteResult, Row, params,
+};
+use serde_json::{from_str, to_string};
+
+use super::models::{ActionConfig, AutomationRule, DayKey, ScheduleConfig, ScheduleInput};
 
 pub use automation::{
     create_rule, delete_rule, get_active_rules, get_rule, get_rules, toggle_rule, update_rule,
@@ -36,22 +42,21 @@ pub fn time_to_minutes(value: &str) -> Option<u16> {
     Some((hour * 60) + minute)
 }
 
-fn config_row(row: &Row<'_>) -> rusqlite::Result<Option<ActionConfig>> {
+fn config_row(row: &Row<'_>) -> SqliteResult<Option<ActionConfig>> {
     let action_config: Option<String> = row.get("action_config")?;
 
     match action_config {
-        Some(value) => serde_json::from_str::<ActionConfig>(&value)
+        Some(value) => from_str::<ActionConfig>(&value)
             .map(Some)
-            .map_err(|error| {
-                rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
-            }),
+            .map_err(|error| SqliteError::FromSqlConversionFailure(0, Type::Text, Box::new(error))),
+
         None => Ok(None),
     }
 }
 
 fn config_json(action_config: Option<ActionConfig>) -> Result<Option<String>, String> {
     action_config
-        .map(|config| serde_json::to_string(&config))
+        .map(|config| to_string(&config))
         .transpose()
         .map_err(|error| error.to_string())
 }
@@ -64,15 +69,11 @@ fn schedule_config(day_key: DayKey) -> ScheduleConfig {
     }
 }
 
-fn schedule_day_row(row: &Row<'_>) -> rusqlite::Result<(DayKey, ScheduleConfig)> {
+fn schedule_day_row(row: &Row<'_>) -> SqliteResult<(DayKey, ScheduleConfig)> {
     let day_key: String = row.get("day_key")?;
 
     let day_key = parse_day_key(&day_key).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(
-            0,
-            Type::Text,
-            Box::new(std::io::Error::other(error)),
-        )
+        SqliteError::FromSqlConversionFailure(0, Type::Text, Box::new(IoError::other(error)))
     })?;
 
     Ok((
@@ -122,7 +123,7 @@ fn validate_schedule(input: &ScheduleInput) -> Result<(), String> {
     Ok(())
 }
 
-fn rule_row(row: &Row<'_>) -> rusqlite::Result<AutomationRule> {
+fn rule_row(row: &Row<'_>) -> SqliteResult<AutomationRule> {
     Ok(AutomationRule {
         id: row.get("id")?,
         active: row.get::<_, i64>("active")? != 0,

@@ -1,12 +1,12 @@
 use volumecontrol::AudioDevice;
 
+fn percent(value: f64) -> u8 {
+    value.clamp(0.0, 100.0).round() as u8
+}
+
 fn device() -> Result<AudioDevice, String> {
     AudioDevice::from_default()
         .map_err(|error| format!("Failed to get default audio device: {error}"))
-}
-
-fn percent(value: f64) -> u8 {
-    value.clamp(0.0, 100.0).round() as u8
 }
 
 pub fn set_volume(volume: f64) -> Result<(), String> {
