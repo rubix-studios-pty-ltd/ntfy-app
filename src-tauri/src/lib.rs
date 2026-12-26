@@ -1,4 +1,13 @@
-use tauri::Manager;
+use std::time::Duration;
+
+use tauri::async_runtime::spawn;
+use tauri::plugin::Builder as PluginBuilder;
+use tauri::{Builder, Manager, Wry, generate_context};
+use tauri_plugin_autostart::Builder as AutostartBuilder;
+use tauri_plugin_global_shortcut::Builder as GlobalShortcutBuilder;
+use tauri_plugin_updater::Builder as UpdaterBuilder;
+use tauri_plugin_window_state::Builder as WindowStateBuilder;
+use tokio::time::interval;
 
 mod automation;
 mod autostart;
@@ -11,13 +20,15 @@ mod storage;
 mod tray;
 mod windows;
 
+use db::DbState;
+use ntfy::service::ServiceState;
 use windows::main::{setup_window_events, show_main_window};
 
 pub fn run() {
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+    let builder = Builder::default()
+        .plugin(GlobalShortcutBuilder::new().build())
         .plugin(
-            tauri::plugin::Builder::<tauri::Wry>::new("local-navigation")
+            PluginBuilder::<Wry>::new("local-navigation")
                 .on_navigation(|_webview, url| {
                     (url.scheme() == "tauri" && url.host_str() == Some("localhost"))
                         || (matches!(url.scheme(), "http" | "https")
@@ -33,11 +44,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_main_window(app);
         }))
-        .plugin(
-            tauri_plugin_autostart::Builder::new()
-                .app_name("Ntfy")
-                .build(),
-        )
+        .plugin(AutostartBuilder::new().app_name("Ntfy").build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init());
@@ -45,24 +52,24 @@ pub fn run() {
     let builder = if platform::is_package_managed() {
         builder
     } else {
-        builder.plugin(tauri_plugin_updater::Builder::new().build())
+        builder.plugin(UpdaterBuilder::new().build())
     };
 
     builder
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(WindowStateBuilder::default().build())
         .invoke_handler(commands::handler())
         .on_window_event(setup_window_events)
         .setup(|app| {
             app.manage(db::init(app.handle())?);
-            app.manage(ntfy::service::ServiceState::new()?);
+            app.manage(ServiceState::new()?);
 
             storage::legacy::clear_browser_profile(app.handle())?;
             tray::system::setup_tray(app)?;
 
             let handle = app.handle().clone();
 
-            tauri::async_runtime::spawn(async move {
-                let state = handle.state::<ntfy::service::ServiceState>();
+            spawn(async move {
+                let state = handle.state::<ServiceState>();
 
                 let _gate = state.gate.lock().await;
 
@@ -70,7 +77,7 @@ pub fn run() {
                     eprintln!("Cannot start the native notification service");
                 }
 
-                if db::run(handle.state::<db::DbState>(), |connection| {
+                if db::run(handle.state::<DbState>(), |connection| {
                     db::repo::cleanup_logs(connection, 30, 1000)
                 })
                 .await
@@ -82,14 +89,15 @@ pub fn run() {
 
             let maintenance = app.handle().clone();
 
-            tauri::async_runtime::spawn(async move {
-                let mut interval = tokio::time::interval(std::time::Duration::from_secs(15 * 60));
+            spawn(async move {
+                let mut interval = interval(Duration::from_secs(15 * 60));
 
                 interval.tick().await;
 
                 loop {
                     interval.tick().await;
-                    if let Err(error) = db::run(maintenance.state::<db::DbState>(), |connection| {
+
+                    if let Err(error) = db::run(maintenance.state::<DbState>(), |connection| {
                         db::repo::cleanup_logs(connection, 30, 1000)?;
                         db::repo::ntfy::cleanup(connection)
                     })
@@ -99,8 +107,9 @@ pub fn run() {
                     }
                 }
             });
+
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(generate_context!())
         .expect("Error while building application");
 }

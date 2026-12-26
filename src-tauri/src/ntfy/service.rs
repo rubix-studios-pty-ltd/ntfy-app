@@ -1,25 +1,36 @@
+use std::collections::HashMap;
+use std::mem::take;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use chrono::{DateTime, Utc};
+use futures_util::StreamExt;
+use reqwest::Client;
+use reqwest::header::RETRY_AFTER;
+use serde_json::from_slice;
+use tauri::async_runtime::{JoinHandle, spawn};
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::select;
+use tokio::sync::{Mutex as AsyncMutex, watch};
+use tokio::time::{sleep, timeout};
+use uuid::Uuid;
+
 use super::http;
 use super::models::{ConnectionStatus, Credentials, Message, Server, Topic};
 use super::notifications;
-
 use crate::db::{DbState, repo::ntfy as repository, run};
-
-use futures_util::StreamExt;
-use std::{collections::HashMap, sync::Mutex, time::Duration};
-use tauri::{AppHandle, Emitter, Manager};
-use tokio::sync::watch;
 
 const MAX_FRAME_BYTES: usize = 1024 * 1024;
 
 pub struct Worker {
     stop: watch::Sender<bool>,
-    task: tauri::async_runtime::JoinHandle<()>,
+    task: JoinHandle<()>,
 }
 
 pub struct ServiceState {
-    pub client: reqwest::Client,
-    pub gate: tokio::sync::Mutex<()>,
-    workers: tokio::sync::Mutex<Vec<Worker>>,
+    pub client: Client,
+    pub gate: AsyncMutex<()>,
+    workers: AsyncMutex<Vec<Worker>>,
     statuses: Mutex<HashMap<String, ConnectionStatus>>,
     muted: Mutex<HashMap<String, bool>>,
 }
@@ -28,8 +39,8 @@ impl ServiceState {
     pub fn new() -> Result<Self, String> {
         Ok(Self {
             client: http::client()?,
-            gate: tokio::sync::Mutex::new(()),
-            workers: tokio::sync::Mutex::new(Vec::new()),
+            gate: AsyncMutex::new(()),
+            workers: AsyncMutex::new(Vec::new()),
             statuses: Mutex::new(HashMap::new()),
             muted: Mutex::new(HashMap::new()),
         })
@@ -58,7 +69,7 @@ impl ServiceState {
 }
 
 pub async fn stop(app: &AppHandle) {
-    let workers = std::mem::take(&mut *app.state::<ServiceState>().workers.lock().await);
+    let workers = take(&mut *app.state::<ServiceState>().workers.lock().await);
 
     for worker in &workers {
         let _ = worker.stop.send(true);
@@ -108,10 +119,9 @@ pub async fn start(app: &AppHandle) -> Result<(), String> {
         .await?;
 
         let (stop, receiver) = watch::channel(false);
-
         let handle = app.clone();
 
-        let task = tauri::async_runtime::spawn(async move {
+        let task = spawn(async move {
             worker(&handle, server, credentials, topics, receiver).await;
         });
 
@@ -127,6 +137,7 @@ pub async fn start(app: &AppHandle) -> Result<(), String> {
 
 pub async fn restart(app: &AppHandle) -> Result<(), String> {
     stop(app).await;
+
     start(app).await
 }
 
@@ -162,8 +173,7 @@ async fn worker(
 
         status(app, &topics, "connecting", None);
 
-        let connected_at = std::time::Instant::now();
-
+        let connected_at = Instant::now();
         let mut requested_delay = None;
 
         let result = stream(
@@ -195,13 +205,18 @@ async fn worker(
             ),
         );
 
-        let jitter = u64::from(uuid::Uuid::new_v4().as_bytes()[0]) * 4;
+        let jitter = u64::from(Uuid::new_v4().as_bytes()[0]) * 4;
 
-        tokio::select! {
+        select! {
             biased;
+
             _ = stop.changed() => break,
-            _ = tokio::time::sleep(Duration::from_millis(requested_delay.unwrap_or(delay).max(delay) * 1000 + jitter)) => {},
+
+            _ = sleep(Duration::from_millis(
+                requested_delay.unwrap_or(delay).max(delay) * 1000 + jitter,
+            )) => {},
         }
+
         delay = (delay * 2).min(120);
     }
 
@@ -230,7 +245,7 @@ async fn stream(
         .iter()
         .map(|topic| topic.cursor_time.unwrap_or(topic.subscribed_at))
         .min()
-        .unwrap_or_else(|| chrono::Utc::now().timestamp())
+        .unwrap_or_else(|| Utc::now().timestamp())
         .saturating_sub(1);
 
     let names = topics
@@ -246,38 +261,41 @@ async fn stream(
 
     let client = app.state::<ServiceState>().client.clone();
 
-    let response = tokio::select! {
+    let response = select! {
         biased;
+
         _ = stop.changed() => return Ok(()),
-        response = http::send(http::authenticate(client.get(url),credentials)?) => response?,
+
+        response = http::send(
+            http::authenticate(client.get(url), credentials)?
+        ) => response?,
     };
 
     if !response.status().is_success() {
         if response.status().as_u16() == 429 || response.status().as_u16() == 503 {
             let retry = response
                 .headers()
-                .get(reqwest::header::RETRY_AFTER)
+                .get(RETRY_AFTER)
                 .and_then(|header| header.to_str().ok())
                 .and_then(|value| {
                     value.parse::<u64>().ok().or_else(|| {
-                        chrono::DateTime::parse_from_rfc2822(value)
-                            .ok()
-                            .map(|date| {
-                                date.timestamp()
-                                    .saturating_sub(chrono::Utc::now().timestamp())
-                                    .max(1) as u64
-                            })
+                        DateTime::parse_from_rfc2822(value).ok().map(|date| {
+                            date.timestamp()
+                                .saturating_sub(Utc::now().timestamp())
+                                .max(1) as u64
+                        })
                     })
                 })
                 .unwrap_or(60)
                 .clamp(1, 86400);
+
             *retry_delay = Some(retry);
         }
 
         return Err(http::status_error(response.status()));
     }
 
-    let live_after = chrono::Utc::now().timestamp();
+    let live_after = Utc::now().timestamp();
 
     let truncated = response
         .headers()
@@ -296,14 +314,17 @@ async fn stream(
     );
 
     let mut bytes = response.bytes_stream();
-
     let mut pending = Vec::new();
 
     loop {
-        let chunk = tokio::select! {
+        let chunk = select! {
             biased;
+
             _ = stop.changed() => return Ok(()),
-            result = tokio::time::timeout(Duration::from_secs(90),bytes.next()) => result.map_err(|_| "No keepalive received. Reconnecting.".to_string())?,
+
+            result = timeout(Duration::from_secs(90), bytes.next()) => {
+                result.map_err(|_| "No keepalive received. Reconnecting.".to_string())?
+            },
         };
 
         let Some(chunk) = chunk else {
@@ -319,8 +340,9 @@ async fn stream(
 
             if byte == b'\n' {
                 if !pending.is_empty() {
-                    let message: Message = serde_json::from_slice(&pending)
+                    let message: Message = from_slice(&pending)
                         .map_err(|_| "The ntfy stream contains an invalid message".to_string())?;
+
                     pending.clear();
 
                     if matches!(
@@ -332,6 +354,7 @@ async fn stream(
                         if message.id.is_empty() || message.time < topic.subscribed_at {
                             continue;
                         }
+
                         notifications::process_notification(
                             app,
                             topic,

@@ -1,8 +1,8 @@
-use std::thread;
+use std::thread::spawn;
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{App, AppHandle, Manager, Result, Wry};
 
 use crate::autostart::{is_autostart_enabled, toggle_autostart};
 use crate::platform::is_msix;
@@ -26,7 +26,7 @@ pub fn sync_tray_label(app: &AppHandle) {
     }
 }
 
-pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+pub fn setup_tray(app: &App) -> Result<()> {
     let window_status = window_tray_label(app.handle());
     let open = MenuItem::with_id(app, "open", window_status, true, None::<&str>)?;
 
@@ -98,12 +98,15 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 toggle_main_window(app);
                 sync_tray_label(app);
             }
+
             "automation" => {
                 open_automation_window(app);
             }
+
             "webhook" => {
                 open_webhook_window(app);
             }
+
             "autostart" => {
                 if packaged {
                     sync_startup(app, &startup_item, true);
@@ -113,21 +116,27 @@ pub fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     }
 
                     let enabled = is_autostart_enabled(app);
+
                     let _ = startup_item.set_checked(enabled);
                 }
             }
+
             "hotkeys" => {
                 open_hotkeys_window(app);
             }
+
             "schedule" => {
                 open_schedule_window(app);
             }
+
             "logs" => {
                 open_logs_window(app);
             }
+
             "check_updates" => {
                 check_updates(app);
             }
+
             "exit" => {
                 exit_app(app);
             }
@@ -162,7 +171,7 @@ fn sync_startup(app: &AppHandle, item: &CheckMenuItem<Wry>, toggle: bool) {
     let app = app.clone();
     let item = item.clone();
 
-    thread::spawn(move || {
+    spawn(move || {
         if toggle && let Err(error) = toggle_autostart(&app) {
             eprintln!("Failed to toggle autostart: {error}");
         }

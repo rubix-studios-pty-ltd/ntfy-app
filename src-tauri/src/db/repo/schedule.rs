@@ -1,7 +1,8 @@
-use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::BTreeMap;
 
-use super::{schedule_config, schedule_day_row, validate_schedule};
+use rusqlite::{Connection, OptionalExtension, params};
+
+use super::{now_ms, schedule_config, schedule_day_row, validate_schedule};
 use crate::db::models::{DayKey, Schedule, ScheduleInput};
 
 pub fn get_schedule(connection: &Connection) -> Result<Schedule, String> {
@@ -50,6 +51,7 @@ pub fn get_schedule(connection: &Connection) -> Result<Schedule, String> {
 
     for row in rows {
         let (day_key, config) = row.map_err(|error| error.to_string())?;
+
         days.insert(day_key, config);
     }
 
@@ -62,7 +64,7 @@ pub fn get_schedule(connection: &Connection) -> Result<Schedule, String> {
 pub fn update_schedule(connection: &Connection, input: ScheduleInput) -> Result<Schedule, String> {
     validate_schedule(&input)?;
 
-    let now = super::now_ms();
+    let now = now_ms();
 
     connection
         .execute(

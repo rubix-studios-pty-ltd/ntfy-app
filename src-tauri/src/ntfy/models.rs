@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 #[derive(Clone, Deserialize, Zeroize, ZeroizeOnDrop)]
@@ -70,7 +71,7 @@ pub struct Message {
     pub content_type: Option<String>,
     pub attachment: Option<Attachment>,
     #[serde(default)]
-    pub actions: Vec<serde_json::Value>,
+    pub actions: Vec<Value>,
     pub expires: Option<i64>,
     pub sequence_id: Option<String>,
 }

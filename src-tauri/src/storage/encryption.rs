@@ -1,8 +1,11 @@
+use std::fs::{File, remove_file, rename};
+use std::path::Path;
+use std::time::Duration;
+
 use rusqlite::{Connection, params};
-use std::{fs, path::Path, time::Duration};
 use zeroize::Zeroizing;
 
-use super::super::db;
+use crate::db::migrations;
 
 pub fn open(path: &Path, key: &str) -> Result<Connection, String> {
     let connection = Connection::open(path).map_err(|error| error.to_string())?;
@@ -39,7 +42,16 @@ pub fn open(path: &Path, key: &str) -> Result<Connection, String> {
         .busy_timeout(Duration::from_secs(5))
         .map_err(|error| error.to_string())?;
 
-    connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA cipher_memory_security = ON; PRAGMA temp_store = MEMORY; PRAGMA secure_delete = ON; PRAGMA synchronous = FULL;")
+    connection
+        .execute_batch(
+            "
+            PRAGMA foreign_keys = ON;
+            PRAGMA cipher_memory_security = ON;
+            PRAGMA temp_store = MEMORY;
+            PRAGMA secure_delete = ON;
+            PRAGMA synchronous = FULL;
+            ",
+        )
         .map_err(|error| error.to_string())?;
 
     Ok(connection)
@@ -66,7 +78,7 @@ pub fn migrate_plaintext(
     key: &str,
 ) -> Result<(), String> {
     if pending.exists() {
-        fs::remove_file(pending).map_err(|error| error.to_string())?;
+        remove_file(pending).map_err(|error| error.to_string())?;
     }
 
     let connection = Connection::open(source).map_err(|error| error.to_string())?;
@@ -76,7 +88,12 @@ pub fn migrate_plaintext(
         .map_err(|error| error.to_string())?;
 
     connection
-        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;")
+        .execute_batch(
+            "
+            PRAGMA wal_checkpoint(TRUNCATE);
+            PRAGMA journal_mode = DELETE;
+            ",
+        )
         .map_err(|error| error.to_string())?;
 
     let raw_key = Zeroizing::new(format!("x'{key}'"));
@@ -89,14 +106,19 @@ pub fn migrate_plaintext(
         .map_err(|error| error.to_string())?;
 
     connection
-        .execute_batch("SELECT sqlcipher_export('encrypted'); DETACH DATABASE encrypted;")
+        .execute_batch(
+            "
+            SELECT sqlcipher_export('encrypted');
+            DETACH DATABASE encrypted;
+            ",
+        )
         .map_err(|error| error.to_string())?;
 
     drop(connection);
 
     let encrypted = open(pending, key)?;
 
-    db::migrations::run(&encrypted).map_err(|error| error.to_string())?;
+    migrations::run(&encrypted).map_err(|error| error.to_string())?;
 
     encrypted
         .execute(
@@ -115,19 +137,21 @@ pub fn migrate_plaintext(
                 .to_string(),
         );
     }
+
     drop(encrypted);
 
-    fs::File::open(pending)
+    File::open(pending)
         .and_then(|file| file.sync_all())
         .map_err(|error| error.to_string())?;
 
-    fs::rename(pending, destination).map_err(|error| error.to_string())?;
+    rename(pending, destination).map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
     if let Some(parent) = destination.parent() {
-        fs::File::open(parent)
+        File::open(parent)
             .and_then(|file| file.sync_all())
             .map_err(|error| error.to_string())?;
     }
+
     Ok(())
 }

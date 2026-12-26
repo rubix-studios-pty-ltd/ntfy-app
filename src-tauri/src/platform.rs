@@ -1,3 +1,9 @@
+use std::env::current_exe;
+use std::path::Path;
+
+#[cfg(target_os = "windows")]
+use std::ptr::null_mut;
+
 #[cfg(target_os = "windows")]
 pub fn is_msix() -> bool {
     const ERROR_INSUFFICIENT_BUFFER: i32 = 122;
@@ -11,11 +17,12 @@ pub fn is_msix() -> bool {
 
     let mut length = 0u32;
 
-    let result = unsafe { get_current_package_full_name(&mut length, std::ptr::null_mut()) };
+    let result = unsafe { get_current_package_full_name(&mut length, null_mut()) };
 
     match result {
         ERROR_INSUFFICIENT_BUFFER => true,
         APPMODEL_ERROR_NO_PACKAGE => false,
+
         error => {
             eprintln!("Failed to determine Windows package identity: {error}");
 
@@ -30,14 +37,13 @@ pub fn is_msix() -> bool {
 }
 
 pub fn is_flatpak() -> bool {
-    cfg!(target_os = "linux") && std::path::Path::new("/.flatpak-info").exists()
+    cfg!(target_os = "linux") && Path::new("/.flatpak-info").exists()
 }
 
 pub fn is_aur() -> bool {
     cfg!(target_os = "linux")
-        && std::env::current_exe()
-            .is_ok_and(|path| path == std::path::Path::new("/usr/bin/ntfy_app"))
-        && std::path::Path::new("/usr/share/ntfy-app/aur").is_file()
+        && current_exe().is_ok_and(|path| path == Path::new("/usr/bin/ntfy_app"))
+        && Path::new("/usr/share/ntfy-app/aur").is_file()
 }
 
 pub fn is_package_managed() -> bool {

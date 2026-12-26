@@ -1,14 +1,16 @@
-use rusqlite::{Connection, params};
 use std::sync::atomic::{AtomicU32, Ordering};
+
+use rusqlite::{Connection, Result as SqliteResult, Row, params};
 use uuid::Uuid;
 
 use super::{now_ms, rule_id};
 use crate::db::models::{AutomationRule, LogsAutomation, LogsInput, LogsList};
 
 const LOG_CHECK_INTERVAL: u32 = 32;
+
 static LOG_INSERTIONS: AtomicU32 = AtomicU32::new(0);
 
-fn log_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<LogsAutomation> {
+fn log_row(row: &Row<'_>) -> SqliteResult<LogsAutomation> {
     Ok(LogsAutomation {
         id: row.get("id")?,
         rule_id: row.get("rule_id")?,
@@ -81,7 +83,7 @@ pub fn list_logs(connection: &Connection, input: LogsInput) -> Result<LogsList, 
             statement
                 .query_map(params![rule_id, limit, offset], log_row)
                 .map_err(|error| error.to_string())?
-                .collect::<Result<Vec<_>, _>>()
+                .collect::<SqliteResult<Vec<_>>>()
                 .map_err(|error| error.to_string())?
         }
 
@@ -112,7 +114,7 @@ pub fn list_logs(connection: &Connection, input: LogsInput) -> Result<LogsList, 
             statement
                 .query_map(params![limit, offset], log_row)
                 .map_err(|error| error.to_string())?
-                .collect::<Result<Vec<_>, _>>()
+                .collect::<SqliteResult<Vec<_>>>()
                 .map_err(|error| error.to_string())?
         }
     };

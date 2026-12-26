@@ -1,12 +1,12 @@
+use chrono::{Datelike, Local, Timelike, Weekday};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_notification::NotificationExt;
+
 use crate::automation::engine::handle_notification;
 use crate::automation::matcher::AutomationEvent;
 use crate::db::{DbState, models::DayKey, repo, run};
 use crate::ntfy::models::{Message, Topic};
 use crate::ntfy::service::ServiceState;
-
-use chrono::{Datelike, Local, Timelike, Weekday};
-use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_notification::NotificationExt;
 
 pub(crate) async fn process_notification(
     app: &AppHandle,
@@ -15,7 +15,6 @@ pub(crate) async fn process_notification(
     is_live: bool,
 ) -> Result<(), String> {
     let id = topic.id.clone();
-
     let stored = message.clone();
 
     let fresh = run(app.state::<DbState>(), move |connection| {
@@ -66,6 +65,7 @@ pub(crate) async fn process_notification(
         let row_id = run(app.state::<DbState>(), {
             let topic_id = topic.id.clone();
             let message_id = message.id.clone();
+
             move |connection| repo::ntfy::message_row_id(connection, &topic_id, &message_id)
         })
         .await?;

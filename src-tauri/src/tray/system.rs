@@ -1,4 +1,5 @@
-pub use platform::setup_tray;
+#[cfg(not(target_os = "linux"))]
+use tauri::AppHandle;
 
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
@@ -8,12 +9,12 @@ mod platform;
 #[path = "native.rs"]
 mod platform;
 
-pub use platform::sync_tray_label;
+pub use platform::{setup_tray, sync_tray_label};
 
 #[cfg(target_os = "linux")]
 pub use platform::tray_available;
 
 #[cfg(not(target_os = "linux"))]
-pub fn tray_available(_app: &tauri::AppHandle) -> bool {
+pub fn tray_available(_app: &AppHandle) -> bool {
     true
 }

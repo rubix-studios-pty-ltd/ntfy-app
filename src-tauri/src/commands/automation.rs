@@ -1,4 +1,4 @@
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, command};
 
 use crate::automation::executor::execute_rule;
 use crate::automation::matcher::{AutomationEvent, match_rule};
@@ -6,50 +6,37 @@ use crate::automation::validation::validate_rule;
 use crate::db::models::{AutomationInput, AutomationRule, TestRuleInput};
 use crate::db::{DbState, repo, run};
 
-fn build_test(rule: &AutomationRule, input_message: &str) -> String {
-    let input_message = input_message.trim();
-
-    if input_message != rule.match_value.trim() {
-        return input_message.to_string();
-    }
-
-    rule.match_value
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or(input_message)
-        .replace("$value", "50")
-}
-
-#[tauri::command]
+#[command]
 pub async fn get_rules(state: State<'_, DbState>) -> Result<Vec<AutomationRule>, String> {
     run(state, repo::get_rules).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn create_rule(
     state: State<'_, DbState>,
     rule: AutomationInput,
 ) -> Result<AutomationRule, String> {
     validate_rule(&rule)?;
+
     run(state, move |conn| repo::create_rule(conn, rule)).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn update_rule(
     state: State<'_, DbState>,
     rule: AutomationInput,
 ) -> Result<AutomationRule, String> {
     validate_rule(&rule)?;
+
     run(state, move |conn| repo::update_rule(conn, rule)).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn delete_rule(state: State<'_, DbState>, rule_id: String) -> Result<(), String> {
     run(state, move |conn| repo::delete_rule(conn, &rule_id)).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn toggle_rule(
     state: State<'_, DbState>,
     rule_id: String,
@@ -57,7 +44,7 @@ pub async fn toggle_rule(
     run(state, move |conn| repo::toggle_rule(conn, &rule_id)).await
 }
 
-#[tauri::command]
+#[command]
 pub async fn test_rule(
     app: AppHandle,
     state: State<'_, DbState>,
@@ -104,4 +91,19 @@ pub async fn test_rule(
         Ok(()) => Ok(updated_rule),
         Err(error) => Err(error),
     }
+}
+
+fn build_test(rule: &AutomationRule, input_message: &str) -> String {
+    let input_message = input_message.trim();
+
+    if input_message != rule.match_value.trim() {
+        return input_message.to_string();
+    }
+
+    rule.match_value
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or(input_message)
+        .replace("$value", "50")
 }

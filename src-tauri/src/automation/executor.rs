@@ -1,5 +1,8 @@
+use std::mem::take;
 use std::process::Command;
+
 use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::automation::matcher::MatchContext;
 use crate::automation::modules;
@@ -27,7 +30,7 @@ fn open_url(app: &AppHandle, rule: &AutomationRule) -> Result<(), String> {
         .filter(|value| !value.is_empty())
         .ok_or_else(|| "URL is required".to_string())?;
 
-    tauri_plugin_opener::OpenerExt::opener(app)
+    app.opener()
         .open_url(url, None::<&str>)
         .map_err(|error| error.to_string())
 }
@@ -106,7 +109,7 @@ fn parse_arguments(input: &str) -> Result<Vec<String>, String> {
 
             char if char.is_whitespace() && quote.is_none() => {
                 if in_arg {
-                    args.push(std::mem::take(&mut current));
+                    args.push(take(&mut current));
                     in_arg = false;
                 }
             }

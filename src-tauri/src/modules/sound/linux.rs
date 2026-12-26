@@ -1,4 +1,5 @@
 use std::process::Command;
+
 use volumecontrol::AudioDevice;
 
 fn percent(value: f64) -> u8 {
@@ -139,6 +140,7 @@ pub fn set_volume(volume: f64) -> Result<(), String> {
 
 pub fn increase_volume(amount: f64) -> Result<(), String> {
     let amount = percent(amount);
+
     let wpctl_amount = format!("{amount}%+");
     let pactl_amount = format!("+{amount}%");
 
@@ -169,6 +171,7 @@ pub fn increase_volume(amount: f64) -> Result<(), String> {
 
 pub fn decrease_volume(amount: f64) -> Result<(), String> {
     let amount = percent(amount);
+
     let wpctl_amount = format!("{amount}%-");
     let pactl_amount = format!("-{amount}%");
 

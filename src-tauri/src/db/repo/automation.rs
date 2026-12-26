@@ -1,6 +1,6 @@
 use rusqlite::{Connection, params};
 
-use super::{config_json, rule_id, rule_row};
+use super::{config_json, now_ms, rule_id, rule_row};
 use crate::db::models::{AutomationInput, AutomationRule};
 
 pub fn get_rule(connection: &Connection, id: &str) -> Result<AutomationRule, String> {
@@ -88,7 +88,7 @@ pub fn create_rule(
     connection: &Connection,
     rule: AutomationInput,
 ) -> Result<AutomationRule, String> {
-    let now = super::now_ms();
+    let now = now_ms();
     let status = rule.status.clone().or_else(|| Some("never".to_string()));
     let action_config = config_json(rule.action_config)?;
 
@@ -146,9 +146,10 @@ pub fn update_rule(
     connection: &Connection,
     rule: AutomationInput,
 ) -> Result<AutomationRule, String> {
-    let now = super::now_ms();
+    let now = now_ms();
     let existing = rule_id(connection, &rule.id)?;
     let action_config = config_json(rule.action_config)?;
+
     verify_server(connection, &rule.server_id)?;
 
     connection

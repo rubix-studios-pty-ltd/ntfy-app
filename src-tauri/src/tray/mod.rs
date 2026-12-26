@@ -1,6 +1,7 @@
 pub mod system;
 
 use tauri::AppHandle;
+use tauri::async_runtime::spawn;
 use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -31,7 +32,7 @@ pub fn check_updates(handle: &AppHandle) {
 
     let handle = handle.clone();
 
-    tauri::async_runtime::spawn(async move {
+    spawn(async move {
         let updater = match handle.updater() {
             Ok(updater) => updater,
             Err(error) => {

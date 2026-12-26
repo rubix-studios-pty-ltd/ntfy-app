@@ -37,8 +37,8 @@ pub async fn handle_notification(
         let result = execute_rule(app, &rule, &context).await;
 
         let status = if result.is_ok() { "success" } else { "failed" };
-
         let error = result.as_ref().err().cloned();
+
         let title = event.title.clone();
         let message = event.message.clone();
 
