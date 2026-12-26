@@ -1,3 +1,16 @@
+## [1.5.0] - 2026-12-26
+
+### Fixed
+
+- update next
+- **node**: node security update
+- linux clippy
+- knis to match update
+
+### Changed
+
+- **tray**: replace chunks_exact with as_chunks for clarity
+
 ## [1.4.0] - 2026-12-13
 
 ### Added
