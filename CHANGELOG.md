@@ -2,10 +2,9 @@
 
 ### Fixed
 
-- update next
+- **next**: update next
 - **node**: node security update
-- linux clippy
-- knis to match update
+- **knis**: update knis version
 
 ### Changed
 
