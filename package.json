@@ -90,5 +90,5 @@
     "tw-animate-css": "^1.5.0",
     "typescript": "7.1.2"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.31.0"
 }
