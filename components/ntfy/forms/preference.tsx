@@ -100,7 +100,7 @@ export function PreferenceForm({ close, saved }: Props) {
 
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <div className="min-w-0 flex-1 space-y-1">
-            <strong>UI scale</strong>
+            <strong>Scale</strong>
             <p className="text-muted-foreground">Adjust interface scale</p>
           </div>
 
