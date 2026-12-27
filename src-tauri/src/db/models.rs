@@ -10,6 +10,7 @@ pub type ActionConfig = HashMap<String, Value>;
 pub struct NtfyPreferences {
     pub preview: bool,
     pub show_tags: bool,
+    pub scale: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

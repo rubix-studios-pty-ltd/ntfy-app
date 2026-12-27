@@ -84,8 +84,16 @@ export function reconnect() {
   return invoke<void>('ntfy_reconnect')
 }
 
-export function preference(preview: boolean | null = null, showTags: boolean | null = null) {
-  return invoke<Preferences>('ntfy_preferences', { preview, showTags })
+export function preference(
+  preview: boolean | null = null,
+  showTags: boolean | null = null,
+  scale: number | null = null
+) {
+  return invoke<Preferences>('ntfy_preferences', {
+    preview,
+    showTags,
+    scale,
+  })
 }
 
 export function openExternal(url: string) {

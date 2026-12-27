@@ -576,8 +576,15 @@ pub async fn ntfy_preferences(
     app: AppHandle,
     preview: Option<bool>,
     show_tags: Option<bool>,
+    scale: Option<u32>,
 ) -> Result<NtfyPreferences, String> {
-    run(app.state::<DbState>(), move |connection| {
+    if let Some(size) = scale {
+        if !(80..=150).contains(&size) || size % 10 != 0 {
+            return Err("UI scale must be between 80 and 150 in steps of 10".into());
+        }
+    }
+
+    let settings = run(app.state::<DbState>(), move |connection| {
         if let Some(preview) = preview {
             connection
                 .execute(
@@ -598,12 +605,36 @@ pub async fn ntfy_preferences(
                 .map_err(|error| error.to_string())?;
         }
 
+        if let Some(size) = scale {
+            connection
+                .execute(
+                    "INSERT INTO app_meta (key, value) VALUES ('scale', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    [size.to_string()],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+
+        let scale = repository::meta(connection, "scale")?
+            .and_then(|value| value.parse::<u32>().ok())
+            .filter(|scale| (80..=150).contains(scale) && scale % 10 == 0)
+            .unwrap_or(100);
+
         Ok(NtfyPreferences {
             preview: repository::meta(connection, "notification_preview")?.as_deref() == Some("1"),
             show_tags: repository::meta(connection, "show_tags")?.as_deref() != Some("0"),
+            scale,
         })
     })
-    .await
+    .await?;
+
+    for window in app.webview_windows().values() {
+        window
+            .set_zoom(f64::from(settings.scale) / 100.0)
+            .map_err(|error| error.to_string())?;
+    }
+
+    Ok(settings)
 }
 
 #[command]

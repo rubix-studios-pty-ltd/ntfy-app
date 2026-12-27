@@ -124,4 +124,5 @@ export type DialogState =
 export type Preferences = {
   preview: boolean
   showTags: boolean
+  scale: number
 }
