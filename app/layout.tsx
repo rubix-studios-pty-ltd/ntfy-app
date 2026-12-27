@@ -26,8 +26,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html data-scroll-behavior="smooth" lang="en" suppressHydrationWarning>
       <head>
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Restores saved colour before first paint. */}
         <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Restores saved colour before first paint.
           dangerouslySetInnerHTML={{
             __html: `
               try {
