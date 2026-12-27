@@ -126,7 +126,11 @@ export function TopicGroup({
                           {topic.displayName || topic.topic}
                         </span>
 
-                        {topic.muted && <BellOff className="size-3.25" />}
+                        {topic.muted && (
+                          <span className="flex shrink-0 items-center justify-center">
+                            <BellOff className="size-3.25" />
+                          </span>
+                        )}
 
                         {topic.unread > 0 && (
                           <b className="inline-block min-w-5.25 rounded bg-accent px-1.25 py-0.5 text-center text-[10px] text-accent-foreground">
