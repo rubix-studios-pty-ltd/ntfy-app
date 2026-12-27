@@ -577,11 +577,21 @@ pub async fn ntfy_preferences(
     preview: Option<bool>,
     show_tags: Option<bool>,
     scale: Option<u32>,
+    colour: Option<String>,
 ) -> Result<NtfyPreferences, String> {
-    if let Some(size) = scale {
-        if !(80..=150).contains(&size) || size % 10 != 0 {
-            return Err("UI scale must be between 80 and 150 in steps of 10".into());
-        }
+    if let Some(size) = scale
+        && (!(80..=150).contains(&size) || size % 10 != 0)
+    {
+        return Err("UI scale must be between 80 and 150 in steps of 10".into());
+    }
+
+    if let Some(value) = colour.as_deref()
+        && !matches!(
+            value,
+            "default" | "cream" | "coffee" | "mist" | "mauve" | "olive" | "teal" | "cyan"
+        )
+    {
+        return Err("Invalid colour palette".into());
     }
 
     let settings = run(app.state::<DbState>(), move |connection| {
@@ -615,6 +625,16 @@ pub async fn ntfy_preferences(
                 .map_err(|error| error.to_string())?;
         }
 
+        if let Some(colour) = colour {
+            connection
+                .execute(
+                    "INSERT INTO app_meta (key, value) VALUES ('colour', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    [colour],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+
         let preview = repository::meta(connection, "notification_preview")?.as_deref() == Some("1");
 
         let show_tags = repository::meta(connection, "show_tags")?.as_deref() != Some("0");
@@ -624,7 +644,17 @@ pub async fn ntfy_preferences(
             .filter(|scale| (80..=150).contains(scale) && scale % 10 == 0)
             .unwrap_or(100);
 
+        let colour = repository::meta(connection, "colour")?
+            .filter(|value| {
+                matches!(
+                    value.as_str(),
+                    "default" | "cream" | "coffee" | "mist" | "mauve" | "olive" | "teal" | "cyan"
+                )
+            })
+            .unwrap_or_else(|| "default".to_string());
+
         Ok(NtfyPreferences {
+            colour,
             preview,
             show_tags,
             scale,
@@ -637,6 +667,8 @@ pub async fn ntfy_preferences(
             .set_zoom(f64::from(settings.scale) / 100.0)
             .map_err(|error| error.to_string())?;
     }
+
+    let _ = app.emit("ntfy:colour", &settings.colour);
 
     Ok(settings)
 }

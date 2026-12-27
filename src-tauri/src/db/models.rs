@@ -11,6 +11,7 @@ pub struct NtfyPreferences {
     pub preview: bool,
     pub show_tags: bool,
     pub scale: u32,
+    pub colour: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

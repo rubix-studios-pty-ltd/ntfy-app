@@ -3,6 +3,7 @@ import localFont from 'next/font/local'
 import { Toaster } from 'sonner'
 
 import { UIScale } from '@/components/ntfy/scale'
+import { Appearance } from '@/components/theme/appearance'
 import { ThemeProvider } from '@/components/theme/provider'
 import { cn } from '@/lib/utils'
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange enableSystem>
           {children}
           <Toaster richColors />
+          <Appearance />
           <UIScale />
         </ThemeProvider>
       </body>
