@@ -615,14 +615,18 @@ pub async fn ntfy_preferences(
                 .map_err(|error| error.to_string())?;
         }
 
+        let preview = repository::meta(connection, "notification_preview")?.as_deref() == Some("1");
+
+        let show_tags = repository::meta(connection, "show_tags")?.as_deref() != Some("0");
+
         let scale = repository::meta(connection, "scale")?
             .and_then(|value| value.parse::<u32>().ok())
             .filter(|scale| (80..=150).contains(scale) && scale % 10 == 0)
             .unwrap_or(100);
 
         Ok(NtfyPreferences {
-            preview: repository::meta(connection, "notification_preview")?.as_deref() == Some("1"),
-            show_tags: repository::meta(connection, "show_tags")?.as_deref() != Some("0"),
+            preview,
+            show_tags,
             scale,
         })
     })
