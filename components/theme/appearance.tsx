@@ -5,7 +5,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
 import { preference } from '@/lib/tauri/ntfy'
-import { type Preferences } from '@/types/ntfy'
+import { type Colour } from '@/types/ntfy'
 
 export function Appearance() {
   useEffect(() => {
@@ -13,26 +13,34 @@ export function Appearance() {
 
     let active = true
     let changed = false
-    const apply = (colour: Preferences['colour']) => {
-      if (active) document.documentElement.dataset.colour = colour
-    }
+    let unlisten: (() => void) | undefined
 
-    const subscription = listen<Preferences['colour']>('ntfy:colour', ({ payload }) => {
+    void listen<Colour>('ntfy:colour', ({ payload }) => {
+      if (!active) return
+
       changed = true
-      apply(payload)
+      document.documentElement.dataset.colour = payload
     })
+      .then((cleanup) => {
+        if (active) {
+          unlisten = cleanup
+        } else {
+          cleanup()
+        }
+      })
+      .catch(console.error)
 
-    void subscription
-      .then(async () => {
-        if (!active) return
-        const settings = await preference()
-        if (!changed) apply(settings.colour)
+    void preference()
+      .then((settings) => {
+        if (active && !changed) {
+          document.documentElement.dataset.colour = settings.colour
+        }
       })
       .catch(console.error)
 
     return () => {
       active = false
-      void subscription.then((unlisten) => unlisten()).catch(console.error)
+      unlisten?.()
     }
   }, [])
 
