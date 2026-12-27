@@ -5,7 +5,7 @@ import { isTauri } from '@tauri-apps/api/core'
 
 import { preference } from '@/lib/tauri/ntfy'
 
-export function UIScale() {
+export function Scale() {
   useEffect(() => {
     if (!isTauri()) return
 
