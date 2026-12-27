@@ -25,14 +25,28 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html data-scroll-behavior="smooth" lang="en" suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Restores saved colour before first paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                document.documentElement.dataset.colour =
+                  localStorage.getItem('colour') || 'default';
+              } catch {}
+            `,
+          }}
+        />
+      </head>
+
       <body
         className={cn(inter.variable, 'bg-background-main font-sans text-foreground antialiased')}
       >
         <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange enableSystem>
-          {children}
-          <Toaster richColors />
           <Appearance />
           <Scale />
+          {children}
+          <Toaster richColors />
         </ThemeProvider>
       </body>
     </html>

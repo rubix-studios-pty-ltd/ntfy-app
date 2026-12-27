@@ -6,6 +6,7 @@ import { listen } from '@tauri-apps/api/event'
 
 import { preference } from '@/lib/tauri/ntfy'
 import { type Colour } from '@/types/ntfy'
+import { applyColour } from '@/utils/applyColour'
 
 export function Appearance() {
   useEffect(() => {
@@ -19,7 +20,8 @@ export function Appearance() {
       if (!active) return
 
       changed = true
-      document.documentElement.dataset.colour = payload
+
+      applyColour(payload)
     })
       .then((cleanup) => {
         if (active) {
@@ -33,7 +35,7 @@ export function Appearance() {
     void preference()
       .then((settings) => {
         if (active && !changed) {
-          document.documentElement.dataset.colour = settings.colour
+          applyColour(settings.colour)
         }
       })
       .catch(console.error)
