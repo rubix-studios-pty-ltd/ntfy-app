@@ -31,7 +31,7 @@ export function ThemeSelect() {
         value={mounted ? (theme ?? 'system') : 'system'}
       >
         <SelectTrigger
-          className="cursor-pointer duration-500 transition-all w-36 border-border bg-card text-xs text-foreground"
+          className="cursor-pointer duration-500 transition-all w-32 border-border bg-card text-xs text-foreground"
           id={id}
         >
           <SelectValue placeholder="Select theme" />

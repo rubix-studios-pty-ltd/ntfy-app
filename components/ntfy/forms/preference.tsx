@@ -2,13 +2,23 @@
 
 import { useEffect, useState } from 'react'
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification'
+import { Minus, Plus } from 'lucide-react'
 
 import { Modal } from '@/components/ntfy/modal'
 import { ThemeSelect } from '@/components/theme/select'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { preference } from '@/lib/tauri/ntfy'
 import { type Preferences } from '@/types/ntfy'
+
+const colours = ['default', 'cream', 'coffee', 'mist', 'mauve', 'olive', 'teal', 'cyan'] as const
 
 type Props = {
   close: () => void
@@ -16,6 +26,8 @@ type Props = {
 }
 
 export function PreferenceForm({ close, saved }: Props) {
+  const [colour, setColour] = useState<Preferences['colour']>('default')
+  const [scale, setScale] = useState(100)
   const [preview, setPreview] = useState(false)
   const [showTag, setShowTag] = useState(true)
   const [permission, setPermission] = useState('Checking…')
@@ -28,6 +40,8 @@ export function PreferenceForm({ close, saved }: Props) {
     void Promise.all([preference(), isPermissionGranted()])
       .then(([settings, allowed]) => {
         if (active) {
+          setColour(settings.colour)
+          setScale(settings.scale)
           setPreview(settings.preview)
           setShowTag(settings.showTags)
           setPermission(allowed ? 'Granted' : 'Not granted')
@@ -49,11 +63,73 @@ export function PreferenceForm({ close, saved }: Props) {
     <Modal
       busy={busy}
       close={close}
-      description="Control appearance and preferences of how the application behaves."
+      description="Personalise your experience and preferences."
       title="Settings"
     >
       <div className="mt-1.25 flex flex-col gap-4.5">
         <ThemeSelect />
+
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="min-w-0 flex-1 space-y-1">
+            <strong>Colour</strong>
+            <p className="text-muted-foreground">Choose an application theme</p>
+          </div>
+
+          <Select
+            disabled={busy}
+            onValueChange={(value) => setColour(value as Preferences['colour'])}
+            value={colour}
+          >
+            <SelectTrigger className="cursor-pointer duration-500 transition-all w-32 border-border bg-card text-xs text-foreground capitalize">
+              <SelectValue />
+            </SelectTrigger>
+
+            <SelectContent position="popper">
+              {colours.map((value) => (
+                <SelectItem
+                  className="cursor-pointer transition-all duration-500 capitalize"
+                  key={value}
+                  value={value}
+                >
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="min-w-0 flex-1 space-y-1">
+            <strong>Scale</strong>
+            <p className="text-muted-foreground">Adjust interface scale</p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              className="cursor-pointer transition-all duration-500"
+              disabled={busy || scale <= 80}
+              onClick={() => setScale((value) => Math.max(80, value - 10))}
+              size="icon-sm"
+              variant="outline"
+            >
+              <Minus className="size-3" />
+            </Button>
+
+            <span aria-live="polite" className="min-w-10 text-center tabular-nums">
+              {scale}%
+            </span>
+
+            <Button
+              className="cursor-pointer transition-all duration-500"
+              disabled={busy || scale >= 150}
+              onClick={() => setScale((value) => Math.min(150, value + 10))}
+              size="icon-sm"
+              variant="outline"
+            >
+              <Plus className="size-3" />
+            </Button>
+          </div>
+        </div>
 
         <div className="flex items-center justify-between text-[11px]">
           <div className="min-w-0 flex-1 space-y-1">
@@ -135,7 +211,7 @@ export function PreferenceForm({ close, saved }: Props) {
               setBusy(true)
 
               try {
-                const updated = await preference(preview, showTag)
+                const updated = await preference(preview, showTag, scale, colour)
                 saved(updated)
                 close()
               } catch (failure) {

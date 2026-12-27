@@ -2,6 +2,8 @@ import { type Icon } from '@/components/ntfy/topic-icon'
 
 export type AuthKind = 'none' | 'basic' | 'token'
 
+export type Colour = 'default' | 'cream' | 'coffee' | 'mist' | 'mauve' | 'olive' | 'teal' | 'cyan'
+
 export type Server = {
   id: string
   name: string
@@ -124,4 +126,6 @@ export type DialogState =
 export type Preferences = {
   preview: boolean
   showTags: boolean
+  scale: number
+  colour: Colour
 }

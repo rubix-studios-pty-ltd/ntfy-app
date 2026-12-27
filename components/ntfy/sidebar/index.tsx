@@ -255,6 +255,7 @@ export function Sidebar({
                         Sign in to resume listening
                       </p>
                     )}
+
                     {topics.length === 0 && (
                       <p className="px-3 py-2 text-xs leading-[1.7] text-muted-foreground">
                         No subscriptions

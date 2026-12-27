@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 import { type Icon } from '@/components/ntfy/topic-icon'
 import {
+  type Colour,
   type MessageQuery,
   type Preferences,
   type PublishInput,
@@ -84,8 +85,18 @@ export function reconnect() {
   return invoke<void>('ntfy_reconnect')
 }
 
-export function preference(preview: boolean | null = null, showTags: boolean | null = null) {
-  return invoke<Preferences>('ntfy_preferences', { preview, showTags })
+export function preference(
+  preview: boolean | null = null,
+  showTags: boolean | null = null,
+  scale: number | null = null,
+  colour: Colour | null = null
+) {
+  return invoke<Preferences>('ntfy_preferences', {
+    preview,
+    showTags,
+    scale,
+    colour,
+  })
 }
 
 export function openExternal(url: string) {

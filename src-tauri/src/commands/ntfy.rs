@@ -576,8 +576,25 @@ pub async fn ntfy_preferences(
     app: AppHandle,
     preview: Option<bool>,
     show_tags: Option<bool>,
+    scale: Option<u32>,
+    colour: Option<String>,
 ) -> Result<NtfyPreferences, String> {
-    run(app.state::<DbState>(), move |connection| {
+    if let Some(size) = scale
+        && (!(80..=150).contains(&size) || size % 10 != 0)
+    {
+        return Err("UI scale must be between 80 and 150 in steps of 10".into());
+    }
+
+    if let Some(value) = colour.as_deref()
+        && !matches!(
+            value,
+            "default" | "cream" | "coffee" | "mist" | "mauve" | "olive" | "teal" | "cyan"
+        )
+    {
+        return Err("Invalid colour palette".into());
+    }
+
+    let settings = run(app.state::<DbState>(), move |connection| {
         if let Some(preview) = preview {
             connection
                 .execute(
@@ -598,12 +615,62 @@ pub async fn ntfy_preferences(
                 .map_err(|error| error.to_string())?;
         }
 
+        if let Some(size) = scale {
+            connection
+                .execute(
+                    "INSERT INTO app_meta (key, value) VALUES ('scale', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    [size.to_string()],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+
+        if let Some(colour) = colour {
+            connection
+                .execute(
+                    "INSERT INTO app_meta (key, value) VALUES ('colour', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    [colour],
+                )
+                .map_err(|error| error.to_string())?;
+        }
+
+        let preview = repository::meta(connection, "notification_preview")?.as_deref() == Some("1");
+
+        let show_tags = repository::meta(connection, "show_tags")?.as_deref() != Some("0");
+
+        let scale = repository::meta(connection, "scale")?
+            .and_then(|value| value.parse::<u32>().ok())
+            .filter(|scale| (80..=150).contains(scale) && scale % 10 == 0)
+            .unwrap_or(100);
+
+        let colour = repository::meta(connection, "colour")?
+            .filter(|value| {
+                matches!(
+                    value.as_str(),
+                    "default" | "cream" | "coffee" | "mist" | "mauve" | "olive" | "teal" | "cyan"
+                )
+            })
+            .unwrap_or_else(|| "default".to_string());
+
         Ok(NtfyPreferences {
-            preview: repository::meta(connection, "notification_preview")?.as_deref() == Some("1"),
-            show_tags: repository::meta(connection, "show_tags")?.as_deref() != Some("0"),
+            colour,
+            preview,
+            show_tags,
+            scale,
         })
     })
-    .await
+    .await?;
+
+    for window in app.webview_windows().values() {
+        window
+            .set_zoom(f64::from(settings.scale) / 100.0)
+            .map_err(|error| error.to_string())?;
+    }
+
+    let _ = app.emit("ntfy:colour", &settings.colour);
+
+    Ok(settings)
 }
 
 #[command]
