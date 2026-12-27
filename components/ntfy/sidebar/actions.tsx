@@ -1,8 +1,24 @@
 'use client'
 
-import { Clock, Plus, ScrollText, Settings, SquareText, Webhook, Workflow } from 'lucide-react'
+import {
+  Clock,
+  Ellipsis,
+  Keyboard,
+  Plus,
+  ScrollText,
+  Settings,
+  SquareText,
+  Webhook,
+  Workflow,
+} from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { type SidebarProps } from '@/types/sidebar'
 
@@ -110,20 +126,43 @@ export function Actions({ addServer, addTopic, hasServer, preferences }: Props) 
           <TooltipContent>Schedule</TooltipContent>
         </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              aria-label="Preferences"
-              className="cursor-pointer rounded transition-all duration-500"
-              onClick={preferences}
-              size="icon-xs"
-              variant="outline"
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label="More"
+                  className="cursor-pointer rounded transition-all duration-500"
+                  size="icon-xs"
+                  variant="outline"
+                >
+                  <Ellipsis className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>More</TooltipContent>
+          </Tooltip>
+
+          <DropdownMenuContent align="end" side="top">
+            <DropdownMenuItem
+              asChild
+              className="cursor-pointer text-[11px] text-muted-foreground transition-all duration-500"
             >
-              <Settings className="size-3" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Preferences</TooltipContent>
-        </Tooltip>
+              <a href="/hotkeys/">
+                <Keyboard className="size-4" />
+                Hotkeys
+              </a>
+            </DropdownMenuItem>
+
+            <DropdownMenuItem
+              className="cursor-pointer text-[11px] text-muted-foreground transition-all duration-500"
+              onSelect={preferences}
+            >
+              <Settings className="size-4" />
+              Preferences
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </TooltipProvider>
   )

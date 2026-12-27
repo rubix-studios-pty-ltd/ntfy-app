@@ -234,20 +234,22 @@ console.log('')
 
     const changelogPath = path.join(ROOT_DIR, 'CHANGELOG.md')
     const changelog = fs.readFileSync(changelogPath, 'utf-8')
-    const marker = '\n## ['
-    const idx = changelog.indexOf(marker)
+
+    const marker = /^##[ \t]+\[?v?\d+\.\d+\.\d+\b.*$/m
+    const idx = changelog.search(marker)
 
     let updatedChangelog = ''
 
     if (idx !== -1) {
       const before = changelog.slice(0, idx).trimEnd()
       const after = changelog.slice(idx).trimStart()
-      updatedChangelog = `${before}\n\n${entry}\n\n${after}`
+
+      updatedChangelog = [before, entry, after].filter(Boolean).join('\n\n')
     } else {
-      updatedChangelog = `${changelog.trimEnd()}\n\n${entry}\n`
+      updatedChangelog = [changelog.trimEnd(), entry].filter(Boolean).join('\n\n')
     }
 
-    fs.writeFileSync(changelogPath, updatedChangelog)
+    fs.writeFileSync(changelogPath, `${updatedChangelog.trimEnd()}\n`)
     ok('CHANGELOG.md')
 
     console.log('')

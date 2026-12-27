@@ -7,7 +7,7 @@ const refreshEvent = 'refresh'
 export function Refresh() {
   return (
     <Button
-      className="cursor-pointer bg-emerald-700 hover:bg-emerald-600 transition-all duration-500"
+      className="cursor-pointer bg-primary hover:bg-primary-hover transition-all duration-500"
       onClick={() => window.dispatchEvent(new Event(refreshEvent))}
     >
       Refresh

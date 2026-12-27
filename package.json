@@ -40,7 +40,7 @@
   ],
   "scripts": {
     "dev": "tauri dev",
-    "dev:ui": "next dev -p 5173",
+    "dev:ui": "next dev -p 5358",
     "build": "tauri build",
     "build:ui": "next build",
     "clean": "pnpm biome migrate --write && pnpm run lint:fix && pnpm run format",
@@ -68,7 +68,7 @@
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "next-themes": "^0.4.6",
-    "radix-ui": "^1.9.1",
+    "radix-ui": "^1.10.0",
     "react": "^19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",

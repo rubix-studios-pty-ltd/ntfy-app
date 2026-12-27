@@ -167,7 +167,7 @@ export function Webhook() {
 
       <div className="flex gap-2">
         <Button
-          className="flex-1 cursor-pointer bg-emerald-700 hover:bg-emerald-600 transition-all duration-500 text-primary-foreground font-semibold"
+          className="flex-1 cursor-pointer bg-primary hover:bg-primary-hover transition-all duration-500 text-primary-foreground font-semibold"
           onClick={handleBuildUrl}
         >
           Build

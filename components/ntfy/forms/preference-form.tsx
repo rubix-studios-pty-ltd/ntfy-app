@@ -118,23 +118,6 @@ export function PreferenceForm({ close, saved }: Props) {
           </div>
         )}
 
-        <div className="flex items-center justify-between text-[11px]">
-          <div className="min-w-0 flex-1 space-y-1">
-            <strong>Hotkeys</strong>
-            <p className="text-[11px] text-muted-foreground first-letter:uppercase">
-              Assign custom hotkeys
-            </p>
-          </div>
-
-          <Button
-            className="cursor-pointer duration-500 transition-all"
-            size="sm"
-            variant="outline"
-          >
-            <a href="/hotkeys/">Config</a>
-          </Button>
-        </div>
-
         {error && (
           <p
             className="rounded-md bg-danger-soft p-2.5 text-[11px] leading-[1.7] text-danger-foreground"

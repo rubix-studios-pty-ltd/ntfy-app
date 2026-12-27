@@ -31,9 +31,9 @@ export const status = (status: StatusType) => {
 export const statusStyle = (status: StatusType) => {
   switch (status) {
     case 'success':
-      return 'font-semibold text-emerald-600'
+      return 'font-semibold text-success-foreground'
     case 'failed':
-      return 'font-semibold text-red-600'
+      return 'font-semibold text-danger-foreground'
     case 'never':
       return 'font-semibold'
   }
