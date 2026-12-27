@@ -24,7 +24,7 @@ export function Row({ rule, serverName, onToggle, onTest, onEdit, onDelete }: Pr
       <Switch
         aria-label={`Toggle ${rule.name}`}
         checked={rule.active}
-        className="cursor-pointer border border-white/10 bg-card/5 data-[state=checked]:border-emerald-700 data-[state=checked]:bg-emerald-700 data-[state=unchecked]:border-foreground/50 data-[state=unchecked]:bg-accent/50 [&>span]:bg-foreground/50 data-[state=checked]:[&>span]:bg-emerald-600"
+        className="cursor-pointer border border-border/10 bg-card/5 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=unchecked]:border-foreground/50 data-[state=unchecked]:bg-accent/50 [&>span]:bg-foreground/50 data-[state=checked]:[&>span]:bg-primary-foreground"
         onCheckedChange={() => void onToggle(rule.id)}
       />
 

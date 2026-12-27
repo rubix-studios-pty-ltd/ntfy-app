@@ -37,7 +37,7 @@ pub fn run() {
                         || (cfg!(debug_assertions)
                             && url.scheme() == "http"
                             && url.host_str() == Some("localhost")
-                            && url.port() == Some(5173))
+                            && url.port() == Some(5358))
                 })
                 .build(),
         )
