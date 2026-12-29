@@ -306,9 +306,11 @@ fn watcher_available() -> bool {
 
 fn toggle_window(app: &AppHandle) {
     dispatch(app, |app| {
-        toggle_main_window(app);
+        let label = toggle_main_window(app);
 
-        sync_tray_label(app);
+        update_tray(app, move |tray| {
+            tray.label = label.into();
+        });
     });
 }
 
