@@ -1,3 +1,36 @@
+## [1.5.1] - 2026-12-28
+
+### Added
+
+- **ui**: UI scale preferences
+- **ui**: add dropdown menu component items and triggers
+- add application theme
+- **theme**: implement colour application logic
+
+### Fixed
+
+- **csp**: update devCsp to reflect new dev server port
+- mute toggle layout shift
+
+### Changed
+
+- changelog release script
+- **appearance**: simplify colour handling logic
+- **status**: update status colors to use new utility classes
+- **tauri**: update dev server port from 5173 to 5358
+
+## [1.5.0] - 2026-12-26
+
+### Fixed
+
+- **next**: update next
+- **node**: node security update
+- **knis**: update knis version
+
+### Changed
+
+- **tray**: replace chunks_exact with as_chunks for clarity
+
 ## [1.4.0] - 2026-12-13
 
 ### Added
